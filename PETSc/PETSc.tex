@@ -1,0 +1,1353 @@
+\documentclass[11pt, a4paper]{article}
+
+% --- PREAMBLE ---
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[margin=1.5in]{geometry}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{amsthm}
+\usepackage{graphicx}
+\usepackage{hyperref}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning}
+\usetikzlibrary{decorations.pathreplacing}
+\usetikzlibrary{matrix,calc,patterns,fit,backgrounds}
+\usepackage{float}
+\usepackage{mdframed}
+\usepackage{palatino}
+\usepackage{mathpazo}
+\usepackage{microtype}
+\usepackage{booktabs}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\usepackage{enumitem}
+
+% Colors
+\definecolor{codegreen}{rgb}{0,0.6,0}
+\definecolor{codegray}{rgb}{0.5,0.5,0.5}
+\definecolor{codepurple}{rgb}{0.58,0,0.82}
+\definecolor{backcolour}{rgb}{0.95,0.95,0.95}
+\definecolor{petscblue}{RGB}{31,78,121}
+\definecolor{warnred}{RGB}{180,30,30}
+\definecolor{tipgreen}{RGB}{30,120,50}
+
+% C++ listings
+\lstdefinestyle{mystyle}{
+    backgroundcolor=\color{backcolour},
+    commentstyle=\color{codegreen},
+    keywordstyle=\color{magenta},
+    numberstyle=\tiny\color{codegray},
+    stringstyle=\color{codepurple},
+    basicstyle=\ttfamily\footnotesize,
+    breakatwhitespace=false,
+    breaklines=true,
+    captionpos=b,
+    keepspaces=true,
+    numbers=left,
+    numbersep=5pt,
+    showspaces=false,
+    showstringspaces=false,
+    showtabs=false,
+    tabsize=2,
+    language=C++,
+    morecomment=[l]{//},
+    morecomment=[s]{/*}{*/},
+    morekeywords={PetscErrorCode,PetscInt,PetscScalar,PetscReal,PetscMPIInt,
+                  Vec,Mat,KSP,PC,DM,DMDA,PetscViewer,DMDALocalInfo,MatStencil,
+                  PetscInitialize,PetscFinalize,
+                  PETSC_COMM_WORLD,PETSC_NULL,PETSC_DECIDE,
+                  PetscCall,PetscFunctionBeginUser,PetscFunctionReturn}
+}
+\lstset{style=mystyle}
+
+% Shell listing style
+\lstdefinestyle{shellstyle}{
+    backgroundcolor=\color{backcolour},
+    basicstyle=\ttfamily\footnotesize,
+    breaklines=true,
+    captionpos=b,
+    numbers=none,
+    language=bash,
+    keywordstyle=\color{petscblue},
+    commentstyle=\color{codegray}
+}
+
+% Theorem environments
+\theoremstyle{definition}
+\newtheorem{definition}{Definition}[section]
+\newtheorem{remark}{Remark}[section]
+\theoremstyle{plain}
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{proposition}{Proposition}[section]
+
+% Framed boxes
+\mdfdefinestyle{keyconcept}{
+    linecolor=petscblue,
+    linewidth=1.5pt,
+    roundcorner=4pt,
+    backgroundcolor=petscblue!5,
+    frametitle={\colorbox{petscblue}{\color{white}\,Key Concept\,}},
+    frametitleaboveskip=-\ht\strutbox,
+    innertopmargin=0pt,
+}
+
+\mdfdefinestyle{warning}{
+    linecolor=warnred,
+    linewidth=1.5pt,
+    roundcorner=4pt,
+    backgroundcolor=warnred!5,
+    frametitle={\colorbox{warnred}{\color{white}\,Warning\,}},
+    frametitleaboveskip=-\ht\strutbox,
+    innertopmargin=0pt,
+}
+
+\mdfdefinestyle{tip}{
+    linecolor=tipgreen,
+    linewidth=1.5pt,
+    roundcorner=4pt,
+    backgroundcolor=tipgreen!5,
+    frametitle={\colorbox{tipgreen}{\color{white}\,Practical Tip\,}},
+    frametitleaboveskip=-\ht\strutbox,
+    innertopmargin=0pt,
+}
+
+\usepackage{xspace}
+\tolerance=2000
+\emergencystretch=3em
+\hfuzz=0.5pt
+
+\title{\textbf{Solving the Poisson Equation with PETSc}\\
+\large Finite Differences, Krylov Solvers, and Parallel Scaling}
+\author{Professor Vectorex Gradiens}
+\date{HPC Lab --- FS 2026}
+
+\hypersetup{
+    colorlinks=true,
+    linkcolor=blue,
+    filecolor=magenta,
+    urlcolor=cyan,
+    pdftitle={Solving the Poisson Equation with PETSc},
+    pdfpagemode=FullScreen,
+}
+
+% --- DOCUMENT START ---
+\begin{document}
+
+\maketitle
+\tableofcontents
+\newpage
+
+%=============================================================================
+\section{Introduction}
+%=============================================================================
+
+This guide equips you with the mathematical, algorithmic, and software
+foundations to solve the two-dimensional Poisson equation
+\begin{equation}\label{eq:poisson}
+  -\Delta u = f \quad\text{in }\Omega, \qquad u=0\quad\text{on }\partial\Omega,
+\end{equation}
+on the unit square $\Omega = (0,1)^2$ using the Portable, Extensible Toolkit
+for Scientific Computation (\textbf{PETSc}).  We treat the case of a constant
+source $f\equiv 20$.  The discussion covers four pillars: the finite-difference
+discretization (Section~\ref{sec:fd}), the PETSc programming model
+(Section~\ref{sec:petsc}), iterative linear solvers with emphasis on Krylov
+subspace methods and preconditioning (Section~\ref{sec:krylov}), and strong
+scaling analysis (Section~\ref{sec:scaling}).
+
+Throughout the text, code snippets use the PETSc C interface called from C++,
+which is the standard usage pattern.  TikZ diagrams appear wherever a picture
+clarifies the concepts.
+
+%=============================================================================
+\section{Finite-Difference Discretization of the 2D Poisson Equation}
+\label{sec:fd}
+%=============================================================================
+
+\subsection{The Continuous Problem}
+
+Writing the Laplacian explicitly in two dimensions:
+\[
+  -\Delta u = -\left(\frac{\partial^2 u}{\partial x_1^2}
+  + \frac{\partial^2 u}{\partial x_2^2}\right) = f(x_1,x_2).
+\]
+With homogeneous Dirichlet conditions $u=0$ on $\partial\Omega$,
+this is a well-posed elliptic boundary value problem.  The maximum
+principle and standard elliptic regularity guarantee a unique smooth
+solution for smooth $f$.
+
+\subsection{The Grid}
+
+Partition the unit square with a uniform mesh of spacing
+$h = 1/(N+1)$, where $N$ is the number of \emph{interior} points
+per direction.  Grid points are
+\[
+  (x_1^{(i)},\, x_2^{(j)}) = (i\,h,\; j\,h), \qquad
+  i,j = 0,1,\ldots,N+1.
+\]
+Points with $i\in\{0,N{+}1\}$ or $j\in\{0,N{+}1\}$ lie on the boundary
+($u=0$).  We seek approximations $u_{i,j}\approx u(x_1^{(i)}, x_2^{(j)})$
+at the $N^2$ interior points.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[scale=1.1]
+  \def\N{5}
+  \def\h{1.0}
+  \foreach \i in {0,...,\N}{
+    \draw[gray!40] (0,\i*\h) -- (\N*\h,\i*\h);
+    \draw[gray!40] (\i*\h,0) -- (\i*\h,\N*\h);
+  }
+  \foreach \i in {0,...,\N}{
+    \fill[red!70!black] (\i*\h,0) circle (2.5pt);
+    \fill[red!70!black] (\i*\h,\N*\h) circle (2.5pt);
+    \fill[red!70!black] (0,\i*\h) circle (2.5pt);
+    \fill[red!70!black] (\N*\h,\i*\h) circle (2.5pt);
+  }
+  \foreach \i in {1,...,4}{
+    \foreach \j in {1,...,4}{
+      \fill[petscblue] (\i*\h,\j*\h) circle (2.5pt);
+    }
+  }
+  \node[below] at (0,0) {$(0,0)$};
+  \node[below] at (\N*\h,0) {$(1,0)$};
+  \node[left]  at (0,\N*\h) {$(0,1)$};
+  \draw[<->,thick] (1*\h,-0.35) -- (2*\h,-0.35);
+  \node[below] at (1.5*\h,-0.35) {$h$};
+  \fill[petscblue] (6.5,4) circle (2.5pt);
+  \node[right] at (6.7,4) {Interior ($N^2$ unknowns)};
+  \fill[red!70!black] (6.5,3.3) circle (2.5pt);
+  \node[right] at (6.7,3.3) {Boundary ($u=0$)};
+  \draw[thick, orange, fill=orange!10, rounded corners=2pt]
+    (2*\h-0.2, 2*\h-0.2) rectangle (2*\h+0.2, 2*\h+0.2);
+  \draw[thick, orange, ->] (2*\h+0.25, 2*\h+0.25) -- (6.4, 2.5);
+  \node[right, orange] at (6.4, 2.5) {stencil center $(i,j)$};
+\end{tikzpicture}
+\caption{Uniform grid on $\Omega=(0,1)^2$ with $N=4$ interior points per
+  direction and mesh spacing $h=1/5$.}
+\label{fig:grid}
+\end{figure}
+
+\subsection{Second-Order Centered Finite Differences}
+
+The classical second-order centered difference approximation to a
+second derivative follows from Taylor expansion.  For a smooth function
+$\varphi$:
+\[
+  \varphi''(x) = \frac{\varphi(x-h)-2\varphi(x)+\varphi(x+h)}{h^2}
+  + \mathcal{O}(h^2).
+\]
+Applying this independently in each coordinate direction yields the
+\textbf{five-point stencil}:
+\begin{equation}\label{eq:5pt}
+  -\Delta_h u_{i,j}
+  \;=\;
+  \frac{4u_{i,j}-u_{i-1,j}-u_{i+1,j}-u_{i,j-1}-u_{i,j+1}}{h^2}
+  \;=\; f_{i,j},
+\end{equation}
+where $f_{i,j}=f(x_1^{(i)},x_2^{(j)})=20$.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[scale=1.6,
+    nd/.style={circle, draw, minimum size=8mm, inner sep=0pt}]
+  \node[nd, fill=petscblue!20, thick] (c) at (0,0) {$4$};
+  \node[nd] (l) at (-1,0) {$-1$};
+  \node[nd] (r) at (1,0)  {$-1$};
+  \node[nd] (b) at (0,-1) {$-1$};
+  \node[nd] (t) at (0,1)  {$-1$};
+  \draw[thick] (c)--(l);
+  \draw[thick] (c)--(r);
+  \draw[thick] (c)--(b);
+  \draw[thick] (c)--(t);
+  \node[above right=2pt] at (c.north east) {$(i,j)$};
+  \node[left=2pt]  at (l.west)  {$(i{-}1,j)$};
+  \node[right=2pt] at (r.east)  {$(i{+}1,j)$};
+  \node[below=2pt] at (b.south) {$(i,j{-}1)$};
+  \node[above=2pt] at (t.north) {$(i,j{+}1)$};
+\end{tikzpicture}
+\caption{The five-point stencil for $-\Delta_h$.  Coefficients shown are
+  multiplied by $h^2$.}
+\label{fig:stencil}
+\end{figure}
+
+\begin{mdframed}[style=keyconcept]
+The truncation error of the five-point stencil is $\mathcal{O}(h^2)$.
+Combined with the stability of the discrete maximum principle, the
+Lax equivalence theorem gives a global error
+$\|u-u_h\|_\infty = \mathcal{O}(h^2)$.
+\end{mdframed}
+
+\subsection{Assembling the Linear System}\label{sec:assembly}
+
+The $N^2$ equations~\eqref{eq:5pt} form a linear system
+\begin{equation}\label{eq:linsys}
+  A\mathbf{u} = \mathbf{b},
+\end{equation}
+where $\mathbf{u}\in\mathbb{R}^{N^2}$ collects the unknowns,
+$A\in\mathbb{R}^{N^2\times N^2}$, and $\mathbf{b}\in\mathbb{R}^{N^2}$
+incorporates the source term and boundary values.
+
+\paragraph{Natural (row-major) ordering.}
+Map grid index $(i,j)$ to global equation number
+$k = (j-1)\cdot N + i$, for $i,j=1,\ldots,N$.
+The matrix has the Kronecker product structure
+\begin{equation}\label{eq:kron}
+  A = \frac{1}{h^2}\bigl(T_N \otimes I_N + I_N \otimes T_N\bigr),
+\end{equation}
+where $I_N$ is the $N\times N$ identity and
+\[
+  T_N = \begin{pmatrix}
+    2 & -1 \\
+    -1 & 2 & -1 \\
+    & \ddots & \ddots & \ddots \\
+    && -1 & 2 & -1 \\
+    &&& -1 & 2
+  \end{pmatrix} \in \mathbb{R}^{N\times N}.
+\]
+
+\begin{mdframed}[style=keyconcept]
+The matrix $A$ is \textbf{symmetric positive definite} (SPD).  This is
+the single most important structural property: it guarantees CG
+convergence and that standard preconditioners are well-defined.
+\end{mdframed}
+
+The right-hand side has entries $b_k = f_{i,j} = 20$ at all interior
+points.  The zero boundary values are already embedded in the stencil
+whenever a neighbor is on the boundary.
+
+\paragraph{Sparsity.}
+Each row of $A$ has at most 5 nonzero entries.  The bandwidth is $N$.
+For $N=100$, the matrix is $10{,}000\times 10{,}000$ with about
+$50{,}000$ nonzeros---a density of $0.05\%$.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[scale=0.42]
+  \draw[thick] (0,0) rectangle (12,12);
+  \foreach \k in {0,3,6,9}{
+    \draw[petscblue, thick, fill=petscblue!15]
+      (\k,12-\k-3) rectangle (\k+3,12-\k);
+  }
+  \foreach \k in {0,3,6}{
+    \draw[orange, thick, fill=orange!15]
+      (\k+3,12-\k-3) rectangle (\k+6,12-\k);
+  }
+  \foreach \k in {3,6,9}{
+    \draw[orange, thick, fill=orange!15]
+      (\k-3,12-\k-3) rectangle (\k,12-\k);
+  }
+  \node at (1.5,10.5) {$T$};
+  \node at (4.5,7.5) {$T$};
+  \node at (7.5,4.5) {$T$};
+  \node at (10.5,1.5) {$T$};
+  \node at (4.5,10.5) {\textcolor{orange}{$-I$}};
+  \node at (7.5,7.5)  {\textcolor{orange}{$-I$}};
+  \node at (10.5,4.5) {\textcolor{orange}{$-I$}};
+  \node at (1.5,7.5)  {\textcolor{orange}{$-I$}};
+  \node at (4.5,4.5)  {\textcolor{orange}{$-I$}};
+  \node at (7.5,1.5)  {\textcolor{orange}{$-I$}};
+  \node[below] at (6,-0.3)
+    {$A = h^{-2}(T\otimes I + I\otimes T)$, shown for $N=4$};
+  \draw[<->,thick] (-0.4,0) -- (-0.4,12);
+  \node[left] at (-0.4,6) {$N^2$};
+\end{tikzpicture}
+\caption{Block structure of $A$ for $N=4$.  Diagonal blocks are $T_N$;
+  off-diagonal blocks are $-I_N$.  All unmarked regions are zero.}
+\label{fig:matstructure}
+\end{figure}
+
+
+%=============================================================================
+\section{PETSc: Architecture and Core Objects}
+\label{sec:petsc}
+%=============================================================================
+
+\subsection{What Is PETSc?}
+
+PETSc is a library of data structures and routines for the parallel
+solution of scientific applications modeled by PDEs.  Written in C with
+C++/Fortran/Python interfaces, it uses MPI for distributed-memory
+parallelism and optionally threads or GPUs.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+    layer/.style={draw, thick, rounded corners, minimum width=11cm,
+                  minimum height=1cm, font=\small},
+    arr/.style={-{Stealth[length=3mm]}, thick}
+  ]
+  \node[layer, fill=red!10]    (app) at (0, 4.5) {Your Application};
+  \node[layer, fill=blue!10]   (ts)  at (0, 3.0)
+    {\textbf{TS} (Time Steppers) / \textbf{SNES} (Nonlinear Solvers)};
+  \node[layer, fill=blue!20]   (ksp) at (0, 1.5)
+    {\textbf{KSP} (Krylov Solvers) + \textbf{PC} (Preconditioners)};
+  \node[layer, fill=blue!30]   (mat) at (0, 0.0)
+    {\textbf{Mat} (Matrices) + \textbf{Vec} (Vectors)};
+  \node[layer, fill=gray!15]   (mpi) at (0,-1.5)
+    {MPI / BLAS / LAPACK};
+  \draw[arr] (app) -- (ts);
+  \draw[arr] (ts) -- (ksp);
+  \draw[arr] (ksp) -- (mat);
+  \draw[arr] (mat) -- (mpi);
+\end{tikzpicture}
+\caption{PETSc's layered architecture.  For this exercise, the KSP/PC
+  and Mat/Vec layers are central.}
+\label{fig:petsc-arch}
+\end{figure}
+
+\subsection{Program Skeleton}
+
+Every PETSc program follows one pattern:
+
+\begin{lstlisting}[caption={Minimal PETSc program structure.},label=lst:skeleton]
+#include <petscksp.h>
+
+int main(int argc, char **argv)
+{
+  PetscCall(PetscInitialize(&argc, &argv, NULL, NULL));
+
+  // ... your computation ...
+
+  PetscCall(PetscFinalize());
+  return 0;
+}
+\end{lstlisting}
+
+\texttt{PetscInitialize} calls \texttt{MPI\_Init} internally, sets up
+PETSc's data structures, and parses command-line options.
+\texttt{PetscFinalize} calls \texttt{MPI\_Finalize}.  The macro
+\texttt{PetscCall} checks every return code and aborts with a traceback
+on error.
+
+\begin{mdframed}[style=warning]
+Never call \texttt{MPI\_Init} or \texttt{MPI\_Finalize} yourself when
+using PETSc---it handles both.
+\end{mdframed}
+
+\subsection{Vectors: \texttt{Vec}}
+
+A \texttt{Vec} is PETSc's distributed vector.  In parallel, entries are
+partitioned contiguously across MPI ranks.
+
+\begin{lstlisting}[caption={Creating and using a distributed vector.},label=lst:vec]
+Vec b;
+PetscInt n = N * N;  // global size
+
+PetscCall(VecCreate(PETSC_COMM_WORLD, &b));
+PetscCall(VecSetSizes(b, PETSC_DECIDE, n));
+PetscCall(VecSetFromOptions(b));
+
+// Set all entries to 20.0 (our constant source)
+PetscCall(VecSet(b, 20.0));
+
+// Individual entries (global indices):
+// PetscCall(VecSetValue(b, row, value, INSERT_VALUES));
+// PetscCall(VecAssemblyBegin(b));
+// PetscCall(VecAssemblyEnd(b));
+
+PetscCall(VecDestroy(&b));
+\end{lstlisting}
+
+\texttt{PETSC\_DECIDE} tells PETSc to distribute the $n$ entries
+automatically.
+
+\subsection{Matrices: \texttt{Mat}}
+
+For sparse matrices, PETSc uses compressed storage formats internally.
+
+\begin{lstlisting}[caption={Creating and assembling a sparse matrix.},label=lst:mat]
+Mat A;
+PetscInt n = N * N;
+
+PetscCall(MatCreate(PETSC_COMM_WORLD, &A));
+PetscCall(MatSetSizes(A, PETSC_DECIDE, PETSC_DECIDE, n, n));
+PetscCall(MatSetFromOptions(A));
+
+// Preallocate: each row has at most 5 nonzeros
+PetscCall(MatSeqAIJSetPreallocation(A, 5, NULL));
+PetscCall(MatMPIAIJSetPreallocation(A, 5, NULL, 5, NULL));
+
+// Set values row by row (example for one interior point):
+PetscScalar v[5];
+PetscInt    col[5], ncols;
+// ... fill v[] and col[] with stencil values ...
+PetscCall(MatSetValues(A, 1, &row, ncols, col, v, INSERT_VALUES));
+
+// Finalize assembly:
+PetscCall(MatAssemblyBegin(A, MAT_FINAL_ASSEMBLY));
+PetscCall(MatAssemblyEnd(A, MAT_FINAL_ASSEMBLY));
+\end{lstlisting}
+
+\begin{mdframed}[style=tip]
+\textbf{Always preallocate!}  Without preallocation, PETSc dynamically
+reallocates memory during assembly, which can be 10--50$\times$ slower.
+For the five-point stencil, 5 nonzeros per row is exact.  Call both
+\texttt{MatSeqAIJSetPreallocation} and
+\texttt{MatMPIAIJSetPreallocation}---PETSc ignores whichever does not
+apply.
+\end{mdframed}
+
+\subsection{The DMDA Object: Structured-Grid Convenience}
+\label{sec:dmda}
+
+While you \emph{can} build matrix and vectors by hand, PETSc's
+\texttt{DMDA} (Distributed Array) for structured grids automates
+partitioning, ghost-point communication, and index mapping.
+
+\begin{lstlisting}[caption={Creating a 2D DMDA.},label=lst:dmda]
+DM  da;
+PetscInt N = 100;  // interior points per direction
+
+PetscCall(DMDACreate2d(PETSC_COMM_WORLD,
+    DM_BOUNDARY_NONE, DM_BOUNDARY_NONE,  // no periodicity
+    DMDA_STENCIL_STAR,                    // 5-point stencil
+    N+2, N+2,                  // global grid (incl. boundary)
+    PETSC_DECIDE, PETSC_DECIDE,// processor grid
+    1,                         // DOFs per node
+    1,                         // stencil width
+    NULL, NULL,                // uniform partition
+    &da));
+PetscCall(DMSetFromOptions(da));
+PetscCall(DMSetUp(da));
+\end{lstlisting}
+
+With a DMDA, vectors and matrices come from the DM:
+
+\begin{lstlisting}[caption={Vectors and matrices from DMDA.},label=lst:dmda-vecs]
+Vec b, u;
+Mat A;
+
+PetscCall(DMCreateGlobalVector(da, &b));
+PetscCall(DMCreateGlobalVector(da, &u));
+PetscCall(DMCreateMatrix(da, &A));
+// A is already preallocated with the correct sparsity!
+\end{lstlisting}
+
+To assemble the matrix, iterate over the locally owned portion:
+
+\begin{lstlisting}[caption={Assembling the Laplacian with DMDA.},label=lst:dmda-assembly]
+DMDALocalInfo info;
+PetscCall(DMDAGetLocalInfo(da, &info));
+
+PetscReal hx = 1.0 / (PetscReal)(info.mx - 1);
+PetscReal hy = 1.0 / (PetscReal)(info.my - 1);
+PetscReal hx2 = hx * hx, hy2 = hy * hy;
+
+for (PetscInt j = info.ys; j < info.ys + info.ym; j++) {
+  for (PetscInt i = info.xs; i < info.xs + info.xm; i++) {
+    MatStencil row, col[5];
+    PetscScalar v[5];
+    PetscInt    ncols = 0;
+    row.i = i; row.j = j;
+
+    if (i==0 || i==info.mx-1 || j==0 || j==info.my-1) {
+      // Boundary: identity row (u = 0)
+      v[0] = 1.0;
+      col[0].i = i; col[0].j = j;
+      ncols = 1;
+    } else {
+      // Interior: five-point stencil
+      v[ncols] = 2.0/hx2 + 2.0/hy2;   // center
+      col[ncols].i = i; col[ncols].j = j; ncols++;
+      v[ncols] = -1.0/hx2;             // left
+      col[ncols].i = i-1; col[ncols].j = j; ncols++;
+      v[ncols] = -1.0/hx2;             // right
+      col[ncols].i = i+1; col[ncols].j = j; ncols++;
+      v[ncols] = -1.0/hy2;             // bottom
+      col[ncols].i = i; col[ncols].j = j-1; ncols++;
+      v[ncols] = -1.0/hy2;             // top
+      col[ncols].i = i; col[ncols].j = j+1; ncols++;
+    }
+    PetscCall(MatSetValuesStencil(A, 1, &row, ncols,
+                                   col, v, INSERT_VALUES));
+  }
+}
+PetscCall(MatAssemblyBegin(A, MAT_FINAL_ASSEMBLY));
+PetscCall(MatAssemblyEnd(A, MAT_FINAL_ASSEMBLY));
+\end{lstlisting}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[scale=0.7]
+  \draw[thick] (0,0) rectangle (8,8);
+  \draw[dashed, thick, red] (4,0) -- (4,8);
+  \draw[dashed, thick, red] (0,4) -- (8,4);
+  \node[font=\large\bfseries] at (2,6) {Rank 0};
+  \node[font=\large\bfseries] at (6,6) {Rank 1};
+  \node[font=\large\bfseries] at (2,2) {Rank 2};
+  \node[font=\large\bfseries] at (6,2) {Rank 3};
+  \draw[thick, blue, fill=blue!10, opacity=0.3]
+    (-0.3, 3.7) rectangle (4.3, 8.3);
+  \node[blue, font=\small] at (2, 8.7) {Rank 0 with ghost layer};
+  \draw[<->, thick] (0,-0.5) -- (8,-0.5);
+  \node[below] at (4,-0.5) {$N+2$ grid points};
+\end{tikzpicture}
+\caption{DMDA automatically decomposes the 2D domain across MPI ranks
+  and manages ghost-point exchange at partition boundaries.}
+\label{fig:decomp}
+\end{figure}
+
+\subsection{Compilation and Running}
+
+A minimal Makefile for a PETSc program:
+
+\begin{lstlisting}[style=shellstyle,caption={Minimal PETSc Makefile.},label=lst:makefile]
+include ${PETSC_DIR}/lib/petsc/conf/variables
+include ${PETSC_DIR}/lib/petsc/conf/rules
+
+poisson: poisson.o
+	-${CLINKER} -o $@ $^ ${PETSC_LIB}
+	${RM} $<
+\end{lstlisting}
+
+Run with MPI:
+\begin{lstlisting}[style=shellstyle]
+mpirun -np 4 ./poisson -ksp_type cg -pc_type jacobi
+\end{lstlisting}
+
+\begin{mdframed}[style=tip]
+PETSc's greatest superpower is \textbf{runtime configuration}.  Solver
+and preconditioner can be changed from the command line without
+recompiling.  Add \texttt{-ksp\_monitor} to print residual norms,
+\texttt{-ksp\_view} to show solver configuration, and
+\texttt{-log\_view} for detailed timing.
+\end{mdframed}
+
+%=============================================================================
+\section{The KSP Solver Interface}
+\label{sec:ksp-interface}
+%=============================================================================
+
+\texttt{KSP} is PETSc's top-level linear solver object.  It manages
+the Krylov method, preconditioner, convergence tests, and monitoring.
+
+\begin{lstlisting}[caption={Setting up and solving with KSP.},label=lst:ksp-setup]
+KSP ksp;
+PetscCall(KSPCreate(PETSC_COMM_WORLD, &ksp));
+
+// Attach the DMDA (handles operators automatically):
+PetscCall(KSPSetDM(ksp, da));
+// Or set operators manually:
+// PetscCall(KSPSetOperators(ksp, A, A));
+
+// Enable runtime configuration:
+PetscCall(KSPSetFromOptions(ksp));
+
+// Solve:
+PetscCall(KSPSolve(ksp, b, u));
+
+// Check convergence:
+KSPConvergedReason reason;
+PetscInt its;
+PetscCall(KSPGetConvergedReason(ksp, &reason));
+PetscCall(KSPGetIterationNumber(ksp, &its));
+PetscCall(PetscPrintf(PETSC_COMM_WORLD,
+    "Converged in %d iterations (reason %d)\n", its, reason));
+
+PetscCall(KSPDestroy(&ksp));
+\end{lstlisting}
+
+\texttt{KSPSetFromOptions} is what enables runtime configuration:
+any \texttt{-ksp\_*} or \texttt{-pc\_*} flag overrides code defaults.
+
+\begin{mdframed}[style=tip]
+When using \texttt{KSPSetDM}, PETSc can compute the operators
+automatically if you provide a callback via
+\texttt{DMDASNESSetFunctionLocal} / \texttt{DMDASNESSetJacobianLocal},
+or you can still set $A$ and $\mathbf{b}$ manually before calling
+\texttt{KSPSolve}.  For a simple linear problem, assembling the matrix
+once yourself and passing it via \texttt{KSPSetOperators} is the most
+transparent approach.
+\end{mdframed}
+
+
+%=============================================================================
+\section{Krylov Subspace Methods}
+\label{sec:krylov}
+%=============================================================================
+
+\subsection{Why Not Direct Solvers?}
+
+For the $N^2\times N^2$ system from a 2D problem, direct LU
+factorization requires $\mathcal{O}(N^4)$ operations and
+$\mathcal{O}(N^3)$ memory due to fill-in.  For $N=1000$ this means
+$\sim\!10^{12}$ operations.  Iterative methods exploit sparsity and
+require only matrix-vector products, each costing
+$\mathcal{O}(N^2)$ (proportional to the number of nonzeros).
+
+\subsection{The Krylov Subspace Idea}
+
+\begin{definition}[Krylov Subspace]
+Given $A\in\mathbb{R}^{n\times n}$ and $\mathbf{r}\in\mathbb{R}^n$,
+the \emph{Krylov subspace of order $m$} is
+\[
+  \mathcal{K}_m(A,\mathbf{r})
+  = \mathrm{span}\{\mathbf{r},\, A\mathbf{r},\, A^2\mathbf{r},\,
+  \ldots,\, A^{m-1}\mathbf{r}\}.
+\]
+\end{definition}
+
+A Krylov method constructs approximate solutions
+$\mathbf{x}_m \in \mathbf{x}_0 + \mathcal{K}_m(A,\mathbf{r}_0)$,
+where $\mathbf{r}_0 = \mathbf{b} - A\mathbf{x}_0$ is the initial
+residual.  Building this subspace requires only matrix-vector products
+with $A$.
+
+Different methods differ in \emph{how} they select $\mathbf{x}_m$:
+
+\begin{table}[H]
+\centering
+\begin{tabular}{@{}lll@{}}
+\toprule
+\textbf{Method} & \textbf{Requires} & \textbf{Optimality} \\
+\midrule
+CG       & $A$ SPD      & Minimizes $A$-norm of error \\
+MINRES   & $A$ symmetric & Minimizes 2-norm of residual \\
+GMRES    & Any $A$      & Minimizes 2-norm of residual \\
+BiCGSTAB & Any $A$      & No global optimality \\
+\bottomrule
+\end{tabular}
+\caption{Common Krylov methods and their requirements.}
+\label{tab:krylov}
+\end{table}
+
+Since our Poisson matrix is SPD, \textbf{CG is the ideal choice.}
+
+\subsection{The Conjugate Gradient Method in Detail}
+\label{sec:cg}
+
+\subsubsection{Derivation from Energy Minimization}
+
+For SPD $A$, solving $A\mathbf{x}=\mathbf{b}$ is equivalent to
+minimizing the quadratic functional
+\begin{equation}\label{eq:energy}
+  \phi(\mathbf{x}) = \tfrac{1}{2}\mathbf{x}^T A\mathbf{x}
+  - \mathbf{b}^T\mathbf{x}.
+\end{equation}
+The gradient is $\nabla\phi(\mathbf{x})=A\mathbf{x}-\mathbf{b}
+=-\mathbf{r}$, the negative residual.  Steepest descent follows
+$\mathbf{r}$ but converges slowly due to zigzagging---successive
+gradient directions are Euclidean-orthogonal but not $A$-orthogonal.
+
+CG fixes this by choosing \textbf{conjugate} (i.e., $A$-orthogonal)
+search directions: $\mathbf{p}_i^T A \mathbf{p}_j = 0$ for $i\ne j$.
+Progress along one direction is never undone by later ones.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[scale=0.9]
+  \foreach \r in {0.6, 1.2, 1.8, 2.4, 3.0, 3.6}{
+    \draw[gray!40, thick] (0,0) ellipse ({\r*1.5} and {\r*0.7});
+  }
+  \draw[red, thick, -{Stealth}] (-4, 1.5) -- (-2.5, -0.3);
+  \draw[red, thick, -{Stealth}] (-2.5, -0.3) -- (-1.5, 0.5);
+  \draw[red, thick, -{Stealth}] (-1.5, 0.5) -- (-0.7, -0.1);
+  \draw[red, thick, -{Stealth}] (-0.7, -0.1) -- (-0.3, 0.12);
+  \node[red, above] at (-4, 1.5) {Steepest Descent};
+  \draw[petscblue, very thick, -{Stealth}] (-4, -1.8) -- (-1.8, -0.6);
+  \draw[petscblue, very thick, -{Stealth}] (-1.8, -0.6) -- (0, 0);
+  \node[petscblue, below] at (-4, -1.8) {CG};
+  \fill[black] (0,0) circle (3pt);
+  \node[right] at (0.1, -0.2) {$\mathbf{x}^*$};
+\end{tikzpicture}
+\caption{Steepest descent zigzags; CG takes $A$-conjugate steps and
+  converges in at most $n$ iterations (2 shown here).}
+\label{fig:sd-vs-cg}
+\end{figure}
+
+\subsubsection{The Algorithm}
+
+\begin{algorithm}[H]
+\caption{Conjugate Gradient Method}\label{alg:cg}
+\begin{algorithmic}[1]
+\Require SPD matrix $A$, right-hand side $\mathbf{b}$, initial guess
+  $\mathbf{x}_0$, tolerance $\varepsilon$
+\State $\mathbf{r}_0 \gets \mathbf{b} - A\mathbf{x}_0$
+\State $\mathbf{p}_0 \gets \mathbf{r}_0$
+\For{$k=0,1,2,\ldots$}
+  \State $\alpha_k \gets \dfrac{\mathbf{r}_k^T\mathbf{r}_k}
+    {\mathbf{p}_k^T A\mathbf{p}_k}$
+    \Comment{step length}
+  \State $\mathbf{x}_{k+1} \gets \mathbf{x}_k + \alpha_k\,\mathbf{p}_k$
+    \Comment{update solution}
+  \State $\mathbf{r}_{k+1} \gets \mathbf{r}_k - \alpha_k\,A\mathbf{p}_k$
+    \Comment{update residual}
+  \If{$\|\mathbf{r}_{k+1}\| < \varepsilon\,\|\mathbf{b}\|$}
+    \State \textbf{converged}
+  \EndIf
+  \State $\beta_k \gets \dfrac{\mathbf{r}_{k+1}^T\mathbf{r}_{k+1}}
+    {\mathbf{r}_k^T\mathbf{r}_k}$
+    \Comment{conjugacy coefficient}
+  \State $\mathbf{p}_{k+1} \gets \mathbf{r}_{k+1}
+    + \beta_k\,\mathbf{p}_k$
+    \Comment{update direction}
+\EndFor
+\end{algorithmic}
+\end{algorithm}
+
+\paragraph{Cost per iteration.}  One matrix-vector product
+($A\mathbf{p}_k$), two inner products ($\mathbf{r}^T\mathbf{r}$ and
+$\mathbf{p}^TA\mathbf{p}$), and three \textsc{axpy} operations.
+For our problem with $\text{nnz}\approx 5N^2$, this is
+$\mathcal{O}(N^2)$ per iteration.
+
+\paragraph{In exact arithmetic,} CG converges in at most $n$
+iterations (where $n=N^2$).  In practice it converges much faster due
+to eigenvalue clustering.
+
+\subsubsection{Convergence Theory}
+
+\begin{theorem}[CG Convergence Bound]\label{thm:cg-conv}
+Let $A$ be SPD with condition number
+$\kappa(A)=\lambda_{\max}/\lambda_{\min}$.  Then
+\begin{equation}\label{eq:cg-bound}
+  \frac{\|\mathbf{e}_k\|_A}{\|\mathbf{e}_0\|_A}
+  \le 2\left(\frac{\sqrt{\kappa}-1}{\sqrt{\kappa}+1}\right)^{\!k},
+\end{equation}
+where $\mathbf{e}_k = \mathbf{x}^* - \mathbf{x}_k$ and
+$\|\mathbf{v}\|_A = \sqrt{\mathbf{v}^TA\mathbf{v}}$.
+\end{theorem}
+
+\begin{mdframed}[style=keyconcept]
+Convergence depends on $\sqrt{\kappa}$, not $\kappa$.
+This ``square root effect'' makes CG superior to stationary methods
+(Jacobi, Gauss-Seidel) for large condition numbers.
+\end{mdframed}
+
+For our five-point Laplacian, the eigenvalues are known analytically:
+\[
+  \lambda_{p,q} = \frac{4}{h^2}\!\left(
+    \sin^2\!\frac{p\pi h}{2} + \sin^2\!\frac{q\pi h}{2}
+  \right), \quad p,q=1,\ldots,N,
+\]
+giving $\lambda_{\min}\approx \pi^2$,
+$\lambda_{\max}\approx 8/h^2$, and
+\begin{equation}\label{eq:cond-poisson}
+  \kappa(A) = \mathcal{O}(h^{-2}) = \mathcal{O}(N^2).
+\end{equation}
+
+From~\eqref{eq:cg-bound}, the number of iterations to reduce the error
+by a factor $\varepsilon$ scales as
+$\mathcal{O}(\sqrt{\kappa}) = \mathcal{O}(N)$.
+Total cost: $\mathcal{O}(N)$ iterations $\times$ $\mathcal{O}(N^2)$
+per iteration $= \mathcal{O}(N^3)$.  Better than direct solvers
+($\mathcal{O}(N^4)$), but still improvable via preconditioning.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[scale=0.85]
+  \begin{scope}
+    \draw[->] (0,0) -- (8,0) node[right] {$\lambda$};
+    \foreach \x in {0.15, 0.2, 0.3, 0.5, 0.8, 1.2, 1.8, 2.5, 3.5, 5, 7}{
+      \draw[petscblue, thick] (\x, -0.15) -- (\x, 0.15);
+    }
+    \draw[<->, thick, red] (0.15, -0.5) -- (7, -0.5);
+    \node[red, below] at (3.5, -0.5) {$\kappa$ large};
+    \node[above] at (4, 0.4) {Spectrum of $A$};
+  \end{scope}
+  \begin{scope}[yshift=-2.5cm]
+    \draw[->] (0,0) -- (8,0) node[right] {$\lambda$};
+    \foreach \x in {1.5, 1.8, 2.0, 2.1, 2.2, 2.3, 2.5, 2.8, 3.0, 3.2, 3.5}{
+      \draw[tipgreen, thick] (\x, -0.15) -- (\x, 0.15);
+    }
+    \draw[<->, thick, red] (1.5, -0.5) -- (3.5, -0.5);
+    \node[red, below] at (2.5, -0.5) {$\kappa$ small};
+    \node[above] at (4, 0.4) {Spectrum of $M^{-1}A$ (preconditioned)};
+  \end{scope}
+\end{tikzpicture}
+\caption{Preconditioning clusters the eigenvalues, reducing $\kappa$ and
+  accelerating CG.}
+\label{fig:spectrum}
+\end{figure}
+
+
+%=============================================================================
+\section{Preconditioning}
+\label{sec:precond}
+%=============================================================================
+
+\subsection{The General Idea}
+
+A \textbf{preconditioner} $M\approx A$ transforms the system into one
+with smaller condition number.  Instead of $A\mathbf{x}=\mathbf{b}$,
+we solve
+\begin{equation}\label{eq:precond}
+  M^{-1}A\mathbf{x} = M^{-1}\mathbf{b}.
+\end{equation}
+A good preconditioner balances two competing goals:
+\begin{enumerate}[label=(\roman*)]
+  \item $M^{-1}A$ has a small condition number ($M\approx A$);
+  \item Applying $M^{-1}\mathbf{v}$ (solving $M\mathbf{z}=\mathbf{v}$)
+    is cheap.
+\end{enumerate}
+
+\begin{mdframed}[style=keyconcept]
+$M=A$: one iteration, but each costs a direct solve.
+$M=I$: no effect at all.
+All practical preconditioners live between these extremes.
+\end{mdframed}
+
+\subsection{Preconditioned CG}
+
+When $M$ is SPD, CG can be applied to the preconditioned system while
+preserving symmetry:
+
+\begin{algorithm}[H]
+\caption{Preconditioned Conjugate Gradient (PCG)}\label{alg:pcg}
+\begin{algorithmic}[1]
+\Require SPD $A$, SPD preconditioner $M$, rhs $\mathbf{b}$,
+  initial $\mathbf{x}_0$, tol $\varepsilon$
+\State $\mathbf{r}_0 \gets \mathbf{b} - A\mathbf{x}_0$
+\State Solve $M\mathbf{z}_0 = \mathbf{r}_0$
+  \Comment{apply preconditioner}
+\State $\mathbf{p}_0 \gets \mathbf{z}_0$
+\For{$k=0,1,2,\ldots$}
+  \State $\alpha_k \gets
+    \dfrac{\mathbf{r}_k^T\mathbf{z}_k}{\mathbf{p}_k^TA\mathbf{p}_k}$
+  \State $\mathbf{x}_{k+1} \gets \mathbf{x}_k + \alpha_k\,\mathbf{p}_k$
+  \State $\mathbf{r}_{k+1} \gets \mathbf{r}_k - \alpha_k\,A\mathbf{p}_k$
+  \State Solve $M\mathbf{z}_{k+1} = \mathbf{r}_{k+1}$
+    \Comment{apply preconditioner}
+  \State $\beta_k \gets
+    \dfrac{\mathbf{r}_{k+1}^T\mathbf{z}_{k+1}}
+    {\mathbf{r}_k^T\mathbf{z}_k}$
+  \State $\mathbf{p}_{k+1} \gets \mathbf{z}_{k+1} + \beta_k\,\mathbf{p}_k$
+\EndFor
+\end{algorithmic}
+\end{algorithm}
+
+The convergence bound~\eqref{eq:cg-bound} applies with
+$\kappa(M^{-1}A)$ replacing $\kappa(A)$.
+
+\subsection{Classical Preconditioners}
+
+\subsubsection{Jacobi (Diagonal)}
+
+$M = \mathrm{diag}(A)$.  For the Poisson stencil, all diagonal entries
+are $4/h^2$, so Jacobi is a uniform scaling that does not change the
+condition number.  Cheapest possible---useful as a baseline.
+
+\begin{lstlisting}[style=shellstyle]
+mpirun -np 4 ./poisson -ksp_type cg -pc_type jacobi
+\end{lstlisting}
+
+\subsubsection{Block Jacobi and Additive Schwarz (ASM)}
+
+Split the domain into subdomains (one per MPI rank by default).  Each
+rank solves its local sub-problem independently.  With overlap, this
+becomes the Additive Schwarz Method.
+
+The key parameter is what sub-solver is used within each block.
+Typical choices are ILU or ICC:
+
+\begin{lstlisting}[style=shellstyle]
+mpirun -np 4 ./poisson -ksp_type cg -pc_type bjacobi \
+  -sub_ksp_type preonly -sub_pc_type icc
+\end{lstlisting}
+
+Block Jacobi is embarrassingly parallel (no communication between
+blocks), but the lack of coupling means the condition number grows
+with $P$, potentially increasing iteration counts.
+
+\subsubsection{Incomplete Cholesky / ILU}
+
+\begin{definition}[Incomplete Factorization]
+An incomplete Cholesky factorization $IC(k)$ computes a lower
+triangular $L$ such that $A\approx LL^T$, discarding fill-in entries
+beyond level $k$ of the original sparsity pattern during factorization.
+\end{definition}
+
+$IC(0)$ (zero fill) preserves the sparsity of $A$ exactly.  For the
+five-point stencil, $IC(0)$ reduces $\kappa$ from $\mathcal{O}(N^2)$
+to $\mathcal{O}(N)$, halving the iteration count exponent.
+
+\begin{lstlisting}[style=shellstyle]
+# Serial:
+./poisson -ksp_type cg -pc_type icc
+# Parallel (ICC per block):
+mpirun -np 4 ./poisson -ksp_type cg -pc_type bjacobi -sub_pc_type icc
+\end{lstlisting}
+
+\begin{mdframed}[style=warning]
+\texttt{-pc\_type icc} is for SPD matrices; \texttt{-pc\_type ilu} is
+for general matrices.  In parallel, PETSc applies ICC/ILU \emph{per
+block} inside block Jacobi or ASM---a global ICC is not available in
+distributed memory.
+\end{mdframed}
+
+\subsubsection{SOR / SSOR}
+
+Successive Over-Relaxation with parameter $\omega\in(0,2)$.  Symmetric
+SOR (forward + backward sweep) yields an SPD preconditioner, making it
+CG-compatible.  Optimal $\omega$ for the Poisson equation is known
+analytically but depends on $h$.
+
+\begin{lstlisting}[style=shellstyle]
+./poisson -ksp_type cg -pc_type sor
+\end{lstlisting}
+
+\subsubsection{Algebraic Multigrid (AMG)}
+
+Multigrid is the gold standard for elliptic problems.  It achieves
+$\mathcal{O}(N^2)$ total work---\emph{optimal} scaling---by
+combining smoothing on each grid level with coarse-grid correction.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[scale=0.9,
+    smooth/.style={-{Stealth}, thick, orange},
+    restrict/.style={-{Stealth}, thick, red},
+    prolong/.style={-{Stealth}, thick, tipgreen}
+  ]
+  \node[left] at (-0.5, 4) {Fine ($h$)};
+  \node[left] at (-0.5, 2) {Medium ($2h$)};
+  \node[left] at (-0.5, 0) {Coarsest ($4h$)};
+  \foreach \x in {0,0.5,...,6}{
+    \fill[petscblue] (\x,4) circle (2pt);
+  }
+  \foreach \x in {0,1,...,6}{
+    \fill[petscblue] (\x,2) circle (2.5pt);
+  }
+  \foreach \x in {0,2,4,6}{
+    \fill[petscblue] (\x,0) circle (3pt);
+  }
+  \draw[smooth] (1, 4.3) -- (1, 4.6) node[above, font=\small] {smooth};
+  \draw[restrict] (2, 3.7) -- (2.5, 2.3);
+  \node[red, right, font=\small] at (0.5, 3) {restrict};
+  \draw[smooth] (3, 2.3) -- (3, 2.6) node[above, font=\small] {smooth};
+  \draw[restrict] (4, 1.7) -- (4.5, 0.3);
+  \node[red, right, font=\small] at (2.5, 1) {restrict};
+  \node[font=\small] at (3, -0.4) {direct solve};
+  \draw[prolong] (4.5, 0.3) -- (5, 1.7);
+  \node[tipgreen, right, font=\small] at (5.0, 1) {prolong};
+  \draw[smooth] (5, 2.3) -- (5, 2.6) node[above, font=\small] {smooth};
+  \draw[prolong] (5.5, 2.3) -- (6, 3.7);
+  \node[tipgreen, right, font=\small] at (6.2, 3) {prolong};
+  \draw[smooth] (5, 4.3) -- (5, 4.6) node[above, font=\small] {smooth};
+\end{tikzpicture}
+\caption{A V-cycle: pre-smooth, restrict residual, recurse, prolong
+  correction, post-smooth.  Smoothers handle high-frequency error;
+  coarse-grid correction handles low-frequency error.}
+\label{fig:vcycle}
+\end{figure}
+
+\paragraph{Why does multigrid work?}
+Classical iterative methods like Jacobi or Gauss-Seidel are excellent
+\emph{smoothers}: they rapidly eliminate high-frequency (oscillatory)
+error components but are slow on low-frequency (smooth) components.
+The key insight of multigrid is that a smooth error on a fine grid
+looks oscillatory on a coarser grid, so a smoother applied on the
+coarse grid can eliminate it efficiently.  By recursing through a
+hierarchy of grids, all error frequencies are addressed.
+
+\emph{Algebraic} multigrid (AMG) constructs coarse grids and transfer
+operators automatically from the matrix entries, needing no geometric
+information.  PETSc provides AMG through GAMG (built-in) and external
+packages like HYPRE's BoomerAMG.
+
+\begin{lstlisting}[style=shellstyle,caption={AMG preconditioners in PETSc.}]
+# PETSc's built-in AMG:
+mpirun -np 4 ./poisson -ksp_type cg -pc_type gamg
+
+# HYPRE BoomerAMG (if configured with --download-hypre):
+mpirun -np 4 ./poisson -ksp_type cg -pc_type hypre \
+  -pc_hypre_type boomeramg
+\end{lstlisting}
+
+\begin{mdframed}[style=keyconcept]
+With multigrid, CG converges in $\mathcal{O}(1)$ iterations
+(independent of $N$!), each costing $\mathcal{O}(N^2)$, for an
+\emph{optimal} total complexity of $\mathcal{O}(N^2)$.
+\end{mdframed}
+
+\subsection{Preconditioner Scaling Summary}
+
+\begin{table}[H]
+\centering
+\begin{tabular}{@{}llll@{}}
+\toprule
+\textbf{Preconditioner} & $\kappa(M^{-1}A)$ &
+  \textbf{CG Iterations} & \textbf{Total Work} \\
+\midrule
+None / Jacobi       & $\mathcal{O}(N^2)$   & $\mathcal{O}(N)$   & $\mathcal{O}(N^3)$ \\
+$IC(0)$ / SSOR      & $\mathcal{O}(N)$     & $\mathcal{O}(N^{1/2})$ & $\mathcal{O}(N^{5/2})$ \\
+Multigrid (V-cycle) & $\mathcal{O}(1)$     & $\mathcal{O}(1)$   & $\mathcal{O}(N^2)$ \\
+\bottomrule
+\end{tabular}
+\caption{Scaling of CG + preconditioner for the 2D Poisson problem.
+  Total unknowns $\sim N^2$.}
+\label{tab:pc-scaling}
+\end{table}
+
+
+%=============================================================================
+\section{GMRES: A Brief Comparison}
+\label{sec:gmres}
+%=============================================================================
+
+GMRES is PETSc's default solver and works for any nonsingular $A$.  It
+builds an orthonormal basis for $\mathcal{K}_m$ via Arnoldi iteration
+and minimizes $\|\mathbf{b}-A\mathbf{x}_m\|_2$.  The drawback: memory
+and work grow as $\mathcal{O}(m)$ per iteration (storing $m$ basis
+vectors).  Restarted GMRES($k$) limits this but loses global optimality.
+
+For SPD problems, CG is strictly superior: constant storage (three
+vectors), guaranteed monotone $A$-norm convergence, and no restart
+parameter to tune.
+
+
+%=============================================================================
+\section{Visualizing the Solution}
+\label{sec:visualization}
+%=============================================================================
+
+\subsection{VTK Output (Recommended)}
+
+Write the solution in VTK format for ParaView or VisIt:
+
+\begin{lstlisting}[caption={Writing VTK output from a DMDA vector.},label=lst:vtk]
+PetscViewer viewer;
+PetscCall(PetscViewerVTKOpen(PETSC_COMM_WORLD,
+    "solution.vts", FILE_MODE_WRITE, &viewer));
+PetscCall(VecView(u, viewer));
+PetscCall(PetscViewerDestroy(&viewer));
+\end{lstlisting}
+
+The \texttt{.vts} extension produces VTK structured-grid XML format.
+
+\subsection{Extracting Data for Custom Plotting}
+
+To plot with Python/matplotlib, extract the raw values:
+
+\begin{lstlisting}[caption={Extracting solution values from DMDA.},label=lst:extract]
+PetscScalar **array;
+DMDALocalInfo info;
+PetscCall(DMDAGetLocalInfo(da, &info));
+PetscCall(DMDAVecGetArray(da, u, &array));
+
+FILE *fp = fopen("solution.dat", "w");
+for (PetscInt j = info.ys; j < info.ys + info.ym; j++) {
+  for (PetscInt i = info.xs; i < info.xs + info.xm; i++) {
+    fprintf(fp, "%g %g %g\n",
+            (double)(i * hx), (double)(j * hy),
+            (double)array[j][i]);
+  }
+}
+fclose(fp);
+PetscCall(DMDAVecRestoreArray(da, u, &array));
+\end{lstlisting}
+
+\begin{mdframed}[style=tip]
+The solution to $-\Delta u = 20$ on the unit square with zero Dirichlet
+conditions is a smooth hill, peaked at the center of the domain.  If
+your plot looks different, check your assembly!
+\end{mdframed}
+
+
+%=============================================================================
+\section{Strong Scaling Analysis}
+\label{sec:scaling}
+%=============================================================================
+
+\subsection{Definitions}
+
+\begin{definition}[Strong Scaling]
+Fix the total problem size and increase the number of processors $P$.
+The \emph{speedup} is $S(P) = T(1)/T(P)$ and the
+\emph{parallel efficiency} is $E(P) = S(P)/P$.  Ideal strong scaling
+gives $S(P)=P$, $E(P)=1$.
+\end{definition}
+
+\begin{mdframed}[style=keyconcept]
+Strong scaling is limited by Amdahl's law: if a fraction $s$ of the
+work is serial, then $S(P)\le 1/s$ regardless of $P$.
+\end{mdframed}
+
+\subsection{What to Measure}
+
+Use PETSc's profiling via \texttt{-log\_view}.  This prints timing for
+every PETSc event.  The key quantity is the \textbf{KSP solve time}
+(excluding setup and I/O).
+
+\begin{lstlisting}[style=shellstyle,caption={Running a scaling study.}]
+for NP in 1 2 4 8 16; do
+  mpirun -np $NP ./poisson -da_grid_x 1002 -da_grid_y 1002 \
+    -ksp_type cg -pc_type bjacobi -sub_pc_type icc \
+    -log_view > log_np${NP}.txt 2>&1
+done
+\end{lstlisting}
+
+\subsection{Expected Behavior and Limiting Factors}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[scale=0.8]
+  \draw[->] (0,0) -- (7,0) node[right] {$P$};
+  \draw[->] (0,0) -- (0,6) node[above] {Speedup $S(P)$};
+  \draw[dashed, gray] (0,0) -- (6,6);
+  \node[gray, right] at (6,6) {ideal};
+  \draw[very thick, petscblue]
+    (0,0) -- (1,0.95) -- (2,1.8) -- (3,2.5)
+    -- (4,3.0) -- (5,3.3) -- (6,3.5);
+  \node[petscblue, right] at (6,3.5) {typical};
+  \foreach \x/\l in {1/1, 2/2, 3/4, 4/8, 5/16, 6/32}{
+    \draw (\x, -0.1) -- (\x, 0.1);
+    \node[below, font=\small] at (\x, -0.1) {\l};
+  }
+  \foreach \y/\l in {1/1, 2/2, 3/4, 4/8, 5/16, 6/32}{
+    \draw (-0.1, \y) -- (0.1, \y);
+    \node[left, font=\small] at (-0.1, \y) {\l};
+  }
+\end{tikzpicture}
+\caption{Typical strong scaling.  Sublinearity arises from communication,
+  load imbalance, and serial bottlenecks.}
+\label{fig:scaling}
+\end{figure}
+
+Factors limiting strong scaling for this problem:
+
+\textbf{(a) Communication.}  CG inner products require
+\texttt{MPI\_Allreduce} (global synchronization).  The matrix-vector
+product requires nearest-neighbor halo exchange.  As $P$ grows with
+fixed $N$, the computation-to-communication ratio drops.
+
+\textbf{(b) Redundant work.}  Block Jacobi solves local sub-problems
+whose combined cost may exceed the serial cost.
+
+\textbf{(c) Iteration count.}  With block preconditioners, the number
+of Krylov iterations may increase with $P$, partially offsetting
+per-iteration speedup.
+
+\textbf{(d) Load imbalance.}  If the grid does not divide evenly among
+processors.
+
+\subsection{Practical Tips}
+
+Choose 2--3 grid sizes (e.g., $N=100,\,500,\,1000$) and run each at
+$P=1,2,4,8,16,\ldots$ up to available resources.  Plot speedup and
+efficiency vs.\ $P$.  Discuss which effects dominate.
+
+\begin{mdframed}[style=tip]
+When the local problem becomes too small (fewer than a few thousand
+unknowns per process), communication dominates and speedup saturates or
+decreases.  This is expected---your report should explain it.
+\end{mdframed}
+
+
+%=============================================================================
+\section{Putting It All Together}
+\label{sec:workflow}
+%=============================================================================
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+    block/.style={draw, thick, rounded corners, minimum width=4cm,
+                  minimum height=1cm, text centered, font=\small},
+    arr/.style={-{Stealth[length=3mm]}, thick}
+  ]
+  \node[block, fill=red!10]    (s1) at (0, 6)
+    {1. Create DMDA for 2D grid};
+  \node[block, fill=orange!10] (s2) at (0, 4.5)
+    {2. Create Mat and Vec from DMDA};
+  \node[block, fill=yellow!10] (s3) at (0, 3)
+    {3. Assemble $A$ (stencil) and $\mathbf{b}$ ($=20$)};
+  \node[block, fill=green!10]  (s4) at (0, 1.5)
+    {4. Create KSP, set DM, solve};
+  \node[block, fill=blue!10]   (s5) at (0, 0)
+    {5. Output solution (VTK / binary)};
+  \draw[arr] (s1) -- (s2);
+  \draw[arr] (s2) -- (s3);
+  \draw[arr] (s3) -- (s4);
+  \draw[arr] (s4) -- (s5);
+  \node[right, font=\small, text width=5cm] at (3.0, 6)
+    {\texttt{DMDACreate2d()} with
+     \texttt{DMDA\_STENCIL\_STAR}};
+  \node[right, font=\small, text width=5cm] at (3.0, 4.5)
+    {\texttt{DMCreateMatrix()}\\
+     \texttt{DMCreateGlobalVector()}};
+  \node[right, font=\small, text width=5cm] at (3.0, 3)
+    {Loop over local grid,
+     \texttt{MatSetValuesStencil()}};
+  \node[right, font=\small, text width=5cm] at (3.0, 1.5)
+    {\texttt{KSPSetFromOptions()}
+     for runtime config};
+  \node[right, font=\small, text width=5cm] at (3.0, 0)
+    {\texttt{PetscViewerVTKOpen()}\\
+     \texttt{VecView()}};
+\end{tikzpicture}
+\caption{Five-step workflow for solving the Poisson equation with PETSc
+  using DMDA.}
+\label{fig:workflow}
+\end{figure}
+
+
+%=============================================================================
+\section{Command-Line Options Reference}
+\label{sec:options}
+%=============================================================================
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{@{}ll@{}}
+\toprule
+\textbf{Option} & \textbf{Effect} \\
+\midrule
+\texttt{-ksp\_type cg}          & Conjugate Gradient \\
+\texttt{-ksp\_type gmres}       & GMRES \\
+\texttt{-pc\_type none}         & No preconditioning \\
+\texttt{-pc\_type jacobi}       & Diagonal preconditioner \\
+\texttt{-pc\_type bjacobi}      & Block Jacobi \\
+\texttt{-pc\_type sor}          & (S)SOR \\
+\texttt{-pc\_type icc}          & Incomplete Cholesky (serial) \\
+\texttt{-pc\_type ilu}          & Incomplete LU (serial) \\
+\texttt{-pc\_type gamg}         & PETSc algebraic multigrid \\
+\texttt{-pc\_type hypre}        & HYPRE preconditioners \\
+\texttt{-sub\_pc\_type icc}     & Sub-block preconditioner \\
+\texttt{-ksp\_monitor}          & Print residual each iteration \\
+\texttt{-ksp\_view}             & Print solver configuration \\
+\texttt{-ksp\_rtol 1e-8}        & Relative tolerance \\
+\texttt{-ksp\_max\_it 10000}    & Maximum iterations \\
+\texttt{-log\_view}             & Profiling summary \\
+\texttt{-da\_grid\_x 102}       & DMDA grid size in $x$ \\
+\texttt{-da\_grid\_y 102}       & DMDA grid size in $y$ \\
+\bottomrule
+\end{tabular}
+\caption{Frequently used PETSc command-line options.}
+\label{tab:options}
+\end{table}
+
+
+%=============================================================================
+\section{Further Reading}
+\label{sec:further}
+%=============================================================================
+
+\begin{enumerate}[label={[\arabic*]}]
+  \item \textbf{PETSc Users Manual:}
+    \url{https://petsc.org/release/manual/} --- the canonical reference.
+    Chapters~3 (Matrices) and 4 (KSP) are most relevant.
+
+  \item \textbf{PETSc Examples:}
+    \texttt{src/ksp/ksp/tutorials/} contains many examples.
+    \texttt{ex2.c} (2D Laplacian with DMDA) and \texttt{ex29.c}
+    (variable-coefficient Poisson) are directly applicable.
+
+  \item \textbf{Yousef Saad}, \emph{Iterative Methods for Sparse
+    Linear Systems}, 2nd ed., SIAM, 2003.  The standard reference for
+    Krylov methods and preconditioning.
+
+  \item \textbf{Jonathan Shewchuk}, ``An Introduction to the Conjugate
+    Gradient Method Without the Agonizing Pain,'' 1994.  Exceptionally
+    clear first-principles derivation of CG.
+
+  \item \textbf{Briggs, Henson, McCormick}, \emph{A Multigrid Tutorial},
+    2nd ed., SIAM, 2000.  Accessible introduction to multigrid.
+\end{enumerate}
+
+
+\end{document}

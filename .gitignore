@@ -1,0 +1,69 @@
+## Core auxiliary files (The usual suspects)
+*.aux
+*.fdb_latexmk
+*.fls
+*.log
+*.synctex.gz
+*.synctex(busy)
+*.pdfsync
+
+## Bibliography files
+*.bbl
+*.blg
+*.bib.bak
+*.bib~
+
+## Table of Contents / Lists
+*.toc
+*.lof
+*.lot
+*.out
+
+## Hyperref and bookmarks
+*.brf
+*.bcf
+*.run.xml
+
+## Glossary / Index / Nomenclature
+*.glo
+*.idx
+*.ilg
+*.ind
+*.ist
+*.glg
+*.gls
+*.nlo
+*.nls
+
+## Beamer / Presentation files
+*.nav
+*.snm
+*.vrb
+
+## Package-specific junk
+*.pyg        # Mented/Pygments
+*.tikz       # Externalized TikZ
+*.tdo        # Todo Notes
+*.maf        # Mini-TOC
+*.mtc* # Mini-TOC
+
+## OS-specific junk
+.DS_Store
+Thumbs.db
+
+# --- THE LOCKDOWN ---
+# Ignore everything else
+*
+
+# Exceptions: Things we actually want to keep
+!*/
+!*.tex
+!*.pdf
+!*.bib
+!*.sty
+!*.cls
+!*.png
+!*.jpg
+!*.jpeg
+!README.md
+!.gitignore

@@ -1,0 +1,1937 @@
+\documentclass[11pt, a4paper]{article}
+
+% --- PREAMBLE ---
+% Set up packages for math, code, graphics, and layout
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=1.5in]{geometry}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{graphicx}
+\usepackage{hyperref}
+\usepackage{xcolor}
+\usepackage{listings}
+% TikZ is used for inline diagrams and flowcharts
+\usepackage{tikz}
+% load useful TikZ libraries for arrows and positioning
+\usetikzlibrary{arrows.meta,positioning}
+% decorations (e.g. braces) used in some diagrams
+\usetikzlibrary{decorations.pathreplacing}
+% 'H' float specifier (used for forcing figures in place)
+\usepackage{float}
+% framed boxes for warnings and examples
+\usepackage{mdframed}
+%\usepackage{listings-cmake}
+\usepackage{palatino} % Use a more "textbook-like" font
+\usepackage{mathpazo} % Use Palatino-compatible math fonts
+\usepackage{microtype} % Improves text justification and reduces overfull boxes
+
+% Define colors for code listings
+\definecolor{codegreen}{rgb}{0,0.6,0}
+\definecolor{codegray}{rgb}{0.5,0.5,0.5}
+\definecolor{codepurple}{rgb}{0.58,0,0.82}
+\definecolor{backcolour}{rgb}{0.95,0.95,0.95}
+
+% Configure the 'listings' package for C++
+\lstdefinestyle{mystyle}{
+    backgroundcolor=\color{backcolour},   
+    commentstyle=\color{codegreen},
+    keywordstyle=\color{magenta},
+    numberstyle=\tiny\color{codegray},
+    stringstyle=\color{codepurple},
+    basicstyle=\ttfamily\footnotesize,
+    breakatwhitespace=false,         
+    breaklines=true,                 
+    captionpos=b,                    
+    keepspaces=true,                 
+    numbers=left,                    
+    numbersep=5pt,                  
+    showspaces=false,                
+    showstringspaces=false,
+    showtabs=false,                  
+    tabsize=2,
+    language=C++,
+    morecomment=[l]{//}, % Explicitly define C++ line comments
+    morecomment=[s]{/*}{*/} % Explicitly define C block comments
+}
+\lstset{style=mystyle}
+
+% Allow line breaks in inline \texttt{} commands at underscores and other characters
+\usepackage{xspace}
+
+% Improve hyphenation and line breaking - balanced settings
+\tolerance=2000
+\emergencystretch=3em
+\hfuzz=0.5pt
+
+% Setup for the title page
+\title{\textbf{OpenMP for Scientific Computing}\\
+\large A Complete Guide for Parallel Programming in C/C++}
+\author{Professor Vectorex Gradiens}
+\date{HPC Lab --- FS 2026}
+
+% Hyperlink setup
+\hypersetup{
+    colorlinks=true,
+    linkcolor=blue,
+    filecolor=magenta,      
+    urlcolor=cyan,
+    pdftitle={Programming Techniques for Scientific Simulations},
+    pdfpagemode=FullScreen,
+}
+
+% --- DOCUMENT START ---
+\begin{document}
+
+\maketitle
+\tableofcontents
+\newpage
+
+%%========================================================================
+\section{Motivation: Why Parallel Programming?}
+%%========================================================================
+
+Modern CPUs no longer increase single-core clock speeds. Instead, manufacturers
+add more cores. The AMD EPYC 7763 used in this course has 64 cores per socket.
+A sequential program exploits $1/64 \approx 1.6\%$ of the available compute
+capacity. Shared-memory parallelism with \textbf{OpenMP} is the standard
+approach to utilising all cores on a single node.
+
+\textbf{OpenMP} (Open Multi-Processing) is a portable API for shared-memory
+parallelism in C, C++, and Fortran. It works through three mechanisms:
+\begin{enumerate}
+    \item \textbf{Compiler directives} (\texttt{\#pragma omp}) that annotate
+          existing code.
+    \item \textbf{Runtime library functions} (\texttt{omp\_*}) for dynamic
+          control and timing.
+    \item \textbf{Environment variables} (\texttt{OMP\_*}) for runtime
+          configuration without recompilation.
+\end{enumerate}
+
+The central advantage of OpenMP over raw POSIX threads is
+\textbf{incremental parallelisation}: you add one pragma at a time to a working
+serial program, verify correctness, and proceed. The serial code remains visible
+and correct when OpenMP is compiled out.
+
+%%========================================================================
+\section{The OpenMP Execution Model}
+%%========================================================================
+
+\subsection{Fork--Join and the Thread Team}
+
+Every OpenMP program begins execution as a single \textbf{master thread}
+(thread~0). When the master encounters a \texttt{parallel} construct it
+\textbf{forks} a \textbf{team} of $T$ threads (including itself), all of which
+execute the enclosed \textbf{parallel region} concurrently. At the closing brace
+there is an \textbf{implicit barrier}: no thread may proceed until all have
+arrived. Then all threads except the master are suspended and only the master
+continues --- this is the \textbf{join}.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+    >=Stealth,
+    thread/.style={draw=none},
+    bar/.style={draw, fill=gray!30, minimum height=0.45cm, inner sep=0}
+]
+% Master before
+\draw[->, line width=1.4pt] (0,0) -- (2,0);
+\node[above, font=\small] at (1, 0.05) {serial};
+
+% Fork point
+\fill (2,0) circle (5pt);
+% move label further down to avoid overlap with arrows
+\node[below, font=\small] at (2,-0.5) {fork};
+
+% Four parallel threads
+\foreach \y/\n in {1.5/0, 0.5/1, -0.5/2, -1.5/3} {
+    \draw[dashed, ->] (2,0) -- (2.4,\y);
+    \draw[->, line width=1.2pt, blue!70!black] (2.4,\y) -- (6.6,\y);
+    \node[right, font=\scriptsize, blue!70!black] at (2.5,\y+0.18)
+          {Thread \n};
+}
+
+% Join point
+\foreach \y in {1.5, 0.5, -0.5, -1.5} {
+    \draw[dashed] (6.6,\y) -- (7,0);
+}
+\fill (7,0) circle (5pt);
+% drop the join label a bit to clear the dashed return lines
+\node[below, font=\small] at (7,-0.5) {join (barrier)};
+
+% Master after
+\draw[->, line width=1.4pt] (7,0) -- (9,0);
+\node[above, font=\small] at (8, 0.05) {serial};
+
+% Brace labels
+\draw [decorate, decoration={brace,amplitude=6pt,raise=4pt}]
+      (2.4,1.7) -- (6.6,1.7)
+      node[midway, above=10pt, font=\small\itshape]{parallel region};
+\end{tikzpicture}
+\caption{The fork--join model. The master thread forks a team; all $T$ threads
+execute the parallel region simultaneously; an implicit barrier at the closing
+brace synchronises them before the master continues serially.}
+\label{fig:forkjoin}
+\end{figure}
+
+\subsection{Compilation and the OpenMP Toolchain}
+
+\begin{lstlisting}[language=bash, caption={Compiling and running an OpenMP program on Euler.}]
+# Load the GCC module on Euler
+module load stack gcc
+
+# Compile: -fopenmp activates pragma recognition + links libgomp
+gcc -fopenmp -O2 program.c -o program
+
+# Set the number of threads via environment variable
+export OMP_NUM_THREADS=8
+./program
+
+# Or inline (overrides the environment variable for one run)
+OMP_NUM_THREADS=4 ./program
+\end{lstlisting}
+
+Without \texttt{-fopenmp} every \texttt{\#pragma omp} directive is silently
+ignored by the compiler and the program runs serially. This is useful: your code
+is always a valid serial program.
+
+\subsection{Controlling the Number of Threads}
+
+There are three ways to set the number of threads, listed from lowest to highest
+priority (higher priority overrides lower):
+
+\begin{enumerate}
+    \item \textbf{Environment variable}: \texttt{export OMP\_NUM\_THREADS=8}
+          (set before running; affects all parallel regions).
+    \item \textbf{Runtime API call}: \texttt{omp\_set\_num\_threads(8)}
+          (call before the parallel region in your code).
+    \item \textbf{Pragma clause}: \texttt{\#pragma omp parallel num\_threads(8)}
+          (affects only that one parallel region; highest priority).
+\end{enumerate}
+
+\subsection{Essential Runtime Functions}
+
+\begin{lstlisting}[language=C, caption={The most important OpenMP runtime functions.}]
+#include <omp.h>
+
+// Inside a parallel region:
+int tid  = omp_get_thread_num();   // ID of calling thread (0 = master)
+int nth  = omp_get_num_threads();  // current team size
+int nmax = omp_get_max_threads();  // max threads if a new region were forked
+
+// Outside or inside:
+double t = omp_get_wtime();        // wall-clock seconds (high resolution)
+
+// Lock API (needed for Bug 5 and low-level synchronisation):
+omp_lock_t lk;
+omp_init_lock(&lk);
+omp_set_lock(&lk);     // acquire (blocks until available)
+omp_unset_lock(&lk);   // release
+omp_destroy_lock(&lk);
+\end{lstlisting}
+
+\textbf{Always use \texttt{omp\_get\_wtime()} for benchmarking}, never
+\texttt{clock()}. The function \texttt{clock()} returns CPU time summed across
+all threads, which for $T$ threads can report up to $T\times$ the real elapsed
+time, giving completely wrong performance numbers.
+
+%%========================================================================
+\section{Data Scoping: The Most Important Concept}
+%%========================================================================
+
+\subsection{Shared and Private Variables}
+
+In a parallel region every variable has a \textbf{data scope attribute}
+that determines how many copies exist and who may access them.
+
+\textbf{Default rules} (when you do not specify explicitly):
+\begin{itemize}
+    \item Variables declared \emph{outside} the parallel region are
+          \textbf{shared}: one copy, all threads access the same memory location.
+    \item Variables declared \emph{inside} the parallel region are
+          \textbf{private}: each thread has its own copy, independently
+          initialised.
+    \item The loop index of a \texttt{parallel for} is always \textbf{private}
+          automatically.
+\end{itemize}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[font=\small, >=Stealth]
+% Shared memory box
+\node[draw, thick, fill=yellow!20, minimum width=8.5cm, minimum height=1.4cm,
+      label={[font=\bfseries]above:Shared Memory (heap, globals)}]
+      (smem) at (3.5, 4.5) {};
+\node[font=\ttfamily\small, align=center] at (3.5, 4.5)
+      {\texttt{int N;\ \ double sum;\ \ double a[1000];}};
+
+% Thread private stacks
+\foreach \x/\n in {0.5/0, 3/1, 5.5/2, 8/3} {
+    \node[draw, fill=blue!15, minimum width=2.3cm, minimum height=1.4cm,
+          label={[font=\scriptsize]below:Thread \n stack}]
+          (t\n) at (\x, 2.2) {};
+    \node[font=\ttfamily\scriptsize, align=center] at (\x, 2.2)
+          {int i;\\ double local;};
+    \draw[->, dashed] (smem.south) to[out=270,in=90] (t\n.north);
+}
+\node[font=\small\itshape, align=center] at (3.5, 0.4)
+      {All threads share one \texttt{sum}, one \texttt{a[]}.\\
+       Each thread has its own private \texttt{i}, \texttt{local}.};
+\end{tikzpicture}
+\caption{Memory layout during a parallel region. Shared variables live at one
+address visible to all threads. Private variables live on each thread's
+individual stack.}
+\label{fig:memory}
+\end{figure}
+
+\subsection{The Race Condition --- The Enemy}
+
+A \textbf{race condition} occurs when two threads access the same memory
+location concurrently and at least one access is a write. The result is
+\emph{non-deterministic}: it depends on thread scheduling, changes between runs,
+and may corrupt data silently.
+
+The canonical example: \texttt{sum += f(i)} is \emph{not} one operation. It
+compiles to:
+\begin{enumerate}
+    \item \textbf{LOAD} \texttt{sum} from memory into a register.
+    \item \textbf{ADD} \texttt{f(i)} to the register.
+    \item \textbf{STORE} the register back to \texttt{sum}.
+\end{enumerate}
+If Thread~0 and Thread~1 both execute step~1 before either executes step~3,
+they both read the same stale value of \texttt{sum}, and one update is silently
+lost.
+
+\begin{lstlisting}[language=C, caption={Classic race condition --- looks fine, produces wrong results.}]
+double sum = 0.0;   // SHARED (declared outside)
+
+#pragma omp parallel for
+for (int i = 0; i < N; i++) {
+    sum += a[i];    // RACE: concurrent read-modify-write on shared sum
+}
+// sum is wrong and different on every run
+\end{lstlisting}
+
+\subsection{The \texttt{default(none)} Discipline}
+
+\textbf{Best practice}: always write \texttt{default(none)} and list every
+variable explicitly. The compiler will then reject any undeclared variable,
+catching accidental sharing bugs at compile time.
+
+\begin{lstlisting}[language=C, caption={Using \texttt{default(none)} to enforce explicit scoping.}]
+// This forces you to think about every variable
+#pragma omp parallel for default(none) shared(a, N) reduction(+:sum)
+for (int i = 0; i < N; i++) {
+    sum += a[i];
+}
+// If you forgot to list 'a', the compiler gives an error -- not a silent bug
+\end{lstlisting}
+
+\subsection{\texttt{private}, \texttt{firstprivate}, \texttt{lastprivate}}
+
+All three create \emph{per-thread copies} of a variable. They differ in
+initialisation and finalisation:
+
+\begin{center}
+\begin{tabular}{p{3.2cm}p{4.5cm}p{4.5cm}}
+\hline
+\textbf{Clause} & \textbf{Initial value in thread} & \textbf{After parallel region} \\
+\hline
+\texttt{private(x)}        & \textbf{Undefined} (garbage)     & Original \texttt{x} unchanged \\
+\texttt{firstprivate(x)}   & Copy of \texttt{x} before region & Original \texttt{x} unchanged \\
+\texttt{lastprivate(x)}    & Undefined                        & \texttt{x} gets value from \emph{last} iteration \\
+\hline
+\end{tabular}
+\end{center}
+
+\texttt{firstprivate} and \texttt{lastprivate} can be combined:
+
+\begin{lstlisting}[language=C, caption={\texttt{firstprivate} and \texttt{lastprivate} together.}]
+double Sn = 1.0;
+double up = 1.00001;
+
+// Each thread gets its own Sn initialised to 1.0 (firstprivate).
+// After the loop, Sn is updated with the value from the last iteration
+// (lastprivate). This is needed for correctness when code after the loop
+// uses Sn.
+#pragma omp parallel for firstprivate(Sn) lastprivate(Sn)
+for (int n = 0; n <= N; n++) {
+    opt[n] = Sn;
+    Sn *= up;
+}
+// Sn now equals the value it had in the last iteration: up^N
+// WARNING: this loop is still WRONG as written -- see Section 9
+// for the correct recurrence parallelisation technique.
+\end{lstlisting}
+
+%%========================================================================
+\section{Work-Sharing Constructs}
+%%========================================================================
+
+\subsection{The Critical Structural Rule}
+
+\begin{mdframed}[backgroundcolor=red!8, linecolor=red!60!black, linewidth=1.5pt]
+\textbf{Warning --- The Most Common Beginner Mistake:}
+\texttt{\#pragma omp for} is a \emph{work-sharing} directive, not a
+\emph{parallelisation} directive. It distributes loop iterations among an
+\textbf{already existing} thread team. If there is no active parallel region,
+\texttt{omp for} is \textbf{silently ignored} and the loop runs serially on
+the master thread only.
+
+\medskip
+\textbf{Always nest \texttt{omp for} inside \texttt{omp parallel}.}
+\end{mdframed}
+
+\begin{lstlisting}[language=C, caption={Wrong and correct placement of \texttt{omp for}.}]
+// ================================================================
+// WRONG: parallel region closes before the for loop
+// ================================================================
+#pragma omp parallel
+{
+    nthreads = omp_get_num_threads();
+}                          // <-- team is DISBANDED here
+
+#pragma omp for            // NO active team: silently runs serial!
+for (int i = 0; i < N; i++) {
+    sum += a[i];           // only master thread executes this
+}
+
+// ================================================================
+// CORRECT option 1: nest omp for inside omp parallel
+// ================================================================
+#pragma omp parallel
+{
+    nthreads = omp_get_num_threads();  // team is alive here
+
+    #pragma omp for                    // distributes loop to existing team
+    for (int i = 0; i < N; i++) {
+        sum += a[i];
+    }
+}  // implicit barrier + join
+
+// ================================================================
+// CORRECT option 2: combined pragma (most common)
+// ================================================================
+#pragma omp parallel for
+for (int i = 0; i < N; i++) {
+    sum += a[i];
+}
+\end{lstlisting}
+
+\subsection{The \texttt{parallel for} Construct}
+
+The combined \texttt{\#pragma omp parallel for} forks a team and distributes
+the loop iterations in one directive. Requirements for a parallelisable loop:
+\begin{enumerate}
+    \item \textbf{Canonical form}: a single integer or pointer counter, simple
+          increment/decrement, no \texttt{break}, \texttt{goto}, or
+          \texttt{return} inside the loop body.
+    \item \textbf{Independent iterations}: iteration $i$ must not read a value
+          written by iteration $j \neq i$ (no loop-carried dependency). If
+          this is violated, the results are non-deterministic.
+\end{enumerate}
+
+\subsection{Variable Scoping in \texttt{parallel for}: A Concrete Trap}
+
+Consider:
+\begin{lstlisting}[language=C, caption={Hidden race condition on a variable declared outside the loop.}]
+double x;     // declared outside: SHARED by default
+double sum = 0.0;
+
+#pragma omp parallel for
+for (int i = 0; i < N; i++) {
+    x = (i + 0.5) * h;          // RACE: all threads write the shared x
+    sum += 4.0 / (1.0 + x*x);  // RACE: stale x may be used here
+}
+\end{lstlisting}
+
+Thread~0 writes \texttt{x}, then Thread~1 overwrites \texttt{x} before
+Thread~0 reads it. The fix is to declare \texttt{x} \emph{inside} the loop
+body (making it private by scope), or to declare it with \texttt{private(x)}:
+
+\begin{lstlisting}[language=C, caption={Fix: declare x inside the loop (automatically private).}]
+double sum = 0.0;
+
+#pragma omp parallel for reduction(+:sum)
+for (int i = 0; i < N; i++) {
+    double x = (i + 0.5) * h;   // declared inside: each thread has its own x
+    sum += 4.0 / (1.0 + x*x);  // safe: x is private, sum is reduced
+}
+\end{lstlisting}
+
+\subsection{The \texttt{schedule} Clause}
+
+The \texttt{schedule} clause controls how iterations are assigned to threads.
+This is critical when iterations have \textbf{unequal cost}.
+
+\begin{lstlisting}[language=C]
+#pragma omp parallel for schedule(type, chunk_size)
+\end{lstlisting}
+
+\begin{description}
+    \item[\texttt{static}] Divide iterations into chunks of \texttt{chunk\_size}
+    and assign in round-robin order \emph{before the loop runs}.
+    Zero runtime overhead. Default chunk: $\lceil N/T \rceil$ (one contiguous
+    block per thread). Bad for unbalanced workloads.
+
+    \item[\texttt{dynamic}] Threads request chunks from a work queue at runtime.
+    When a thread finishes its chunk it requests another. Balances load
+    automatically at the cost of synchronisation overhead per chunk.
+    Good for highly variable iteration cost.
+
+    \item[\texttt{guided}] Like \texttt{dynamic} but chunk sizes start large
+    and decrease exponentially toward \texttt{chunk\_size}. Amortises
+    scheduling overhead while still balancing load.
+
+    \item[\texttt{runtime}] Take schedule type and chunk from
+    \texttt{OMP\_SCHEDULE} environment variable.
+
+    \item[\texttt{auto}] Compiler or runtime decides.
+\end{description}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[font=\scriptsize]
+%--- Static default (one block per thread) ---
+\node[left, font=\small\bfseries] at (-0.2, 5.5) {static (default)};
+\foreach \i/\col in {
+    0/blue!35, 1/blue!35, 2/blue!35, 3/blue!35,
+    4/red!35,  5/red!35,  6/red!35,  7/red!35,
+    8/green!35,9/green!35,10/green!35,11/green!35,
+    12/orange!35,13/orange!35,14/orange!35,15/orange!35}{
+    \node[draw, fill=\col, minimum width=0.56cm, minimum height=0.56cm, inner sep=0]
+          at (0.58*\i, 5.5) {\tiny\i};
+}
+
+%--- Static chunk=2 (round-robin) ---
+\node[left, font=\small\bfseries] at (-0.2, 4.5) {static,2};
+\foreach \i/\col in {
+    0/blue!35, 1/blue!35, 2/red!35, 3/red!35,
+    4/green!35,5/green!35,6/orange!35,7/orange!35,
+    8/blue!35, 9/blue!35,10/red!35, 11/red!35,
+    12/green!35,13/green!35,14/orange!35,15/orange!35}{
+    \node[draw, fill=\col, minimum width=0.56cm, minimum height=0.56cm, inner sep=0]
+          at (0.58*\i, 4.5) {\tiny\i};
+}
+
+%--- Dynamic chunk=1 ---
+\node[left, font=\small\bfseries] at (-0.2, 3.5) {dynamic,1};
+\foreach \i/\col in {
+    0/blue!35, 1/red!35, 2/green!35, 3/orange!35,
+    4/red!35,  5/blue!35,6/orange!35,7/green!35,
+    8/blue!35, 9/orange!35,10/red!35,11/blue!35,
+    12/green!35,13/blue!35,14/red!35,15/orange!35}{
+    \node[draw, fill=\col, minimum width=0.56cm, minimum height=0.56cm, inner sep=0]
+          at (0.58*\i, 3.5) {\tiny\i};
+}
+
+%--- Guided ---
+\node[left, font=\small\bfseries] at (-0.2, 2.5) {guided};
+\foreach \i/\col in {
+    0/blue!35, 1/blue!35, 2/blue!35, 3/blue!35,
+    4/red!35,  5/red!35,  6/red!35,  7/green!35,
+    8/green!35,9/orange!35,10/blue!35,11/red!35,
+    12/green!35,13/orange!35,14/blue!35,15/red!35}{
+    \node[draw, fill=\col, minimum width=0.56cm, minimum height=0.56cm, inner sep=0]
+          at (0.58*\i, 2.5) {\tiny\i};
+}
+
+%--- Legend ---
+\foreach \col/\label/\x in {
+    blue!35/T0/0.2, red!35/T1/1.8, green!35/T2/3.4, orange!35/T3/5.0}{
+    \node[draw, fill=\col, minimum width=0.4cm, minimum height=0.4cm] at (\x, 1.5) {};
+    \node[right] at (\x+0.25, 1.5) {\label};
+}
+\node[left, font=\small\bfseries] at (-0.2, 1.5) {Legend:};
+\end{tikzpicture}
+\caption{Four scheduling strategies for 16 iterations and 4 threads.
+\texttt{static} (default) gives each thread one contiguous block --- zero
+overhead but bad for uneven work. \texttt{static,2} distributes in round-robin
+chunks of 2. \texttt{dynamic,1} assigns one iteration at a time as threads
+finish --- maximum balance, maximum overhead. \texttt{guided} starts with large
+chunks that shrink over time.}
+\label{fig:schedule}
+\end{figure}
+
+\textbf{Assignment advice for Mandelbrot}: different pixels require vastly
+different numbers of iterations. Pixels inside the set always run to
+\texttt{MAX\_ITERS}; pixels far outside escape immediately. With
+\texttt{static} scheduling, the threads whose rows happen to pass through the
+set will finish much later than others, leaving most threads idle. Use
+\texttt{schedule(dynamic)} or \texttt{schedule(guided)} for significantly
+better load balance and parallel efficiency.
+
+\subsection{The \texttt{collapse} Clause}
+
+For nested loops, \texttt{collapse(n)} merges the outermost $n$ loops into one
+combined iteration space, giving OpenMP more iterations to distribute and
+potentially better load balancing.
+
+\begin{lstlisting}[language=C, caption={\texttt{collapse} for the Mandelbrot nested loop.}]
+// Without collapse: only outer loop (IMAGE_HEIGHT iterations) is parallelised.
+// If IMAGE_HEIGHT < number of threads, some threads get no work at all.
+#pragma omp parallel for schedule(dynamic,4)
+for (int j = 0; j < IMAGE_HEIGHT; j++) {
+    for (int i = 0; i < IMAGE_WIDTH; i++) {
+        // compute pixel (i, j)
+    }
+}
+
+// With collapse(2): IMAGE_HEIGHT * IMAGE_WIDTH iterations distributed.
+// Each thread gets individual pixels, maximising granularity.
+#pragma omp parallel for collapse(2) schedule(dynamic, 64)
+for (int j = 0; j < IMAGE_HEIGHT; j++) {
+    for (int i = 0; i < IMAGE_WIDTH; i++) {
+        // compute pixel (i, j)
+    }
+}
+\end{lstlisting}
+
+\textbf{Requirement for \texttt{collapse}}: the loops must be perfectly nested
+(no code between the two \texttt{for} statements) and each loop must have a
+canonical, independent iteration range.
+
+\subsection{The \texttt{nowait} Clause}
+
+By default every work-sharing construct (\texttt{for}, \texttt{sections},
+\texttt{single}) has an \textbf{implicit barrier} at its end. Removing it with
+\texttt{nowait} allows threads that finish early to proceed immediately.
+
+\begin{lstlisting}[language=C, caption={\texttt{nowait} to overlap two independent loops.}]
+#pragma omp parallel
+{
+    #pragma omp for nowait          // no barrier after this loop
+    for (int i = 0; i < N; i++) { a[i] = f(i); }
+
+    // Threads that finish above start this loop immediately,
+    // without waiting for all threads to finish the first.
+    #pragma omp for
+    for (int i = 0; i < M; i++) { b[i] = g(i); }
+    // implicit barrier here
+}
+\end{lstlisting}
+
+Use \texttt{nowait} only when the two loops have no data dependency.
+
+%%========================================================================
+\section{Synchronisation Constructs}
+%%========================================================================
+
+\subsection{The \texttt{critical} Directive}
+
+A \textbf{critical section} is a code block that only one thread may execute at
+a time. OpenMP implements it with a mutex lock managed by the runtime.
+
+\begin{lstlisting}[language=C, caption={Critical section syntax and named critical sections.}]
+// Anonymous critical: all anonymous criticals share ONE global lock
+#pragma omp critical
+{
+    sum += local_contribution;
+}
+
+// Named critical: each name gets its own lock.
+// Use named criticals when protecting different shared variables
+// to avoid unnecessary serialisation.
+#pragma omp critical (update_sum)
+{ sum += x; }
+
+#pragma omp critical (update_count)
+{ count++; }    // can proceed concurrently with update_sum
+\end{lstlisting}
+
+\subsection[Naive vs. Optimised \texttt{critical}: The pi Example]{Naive vs.\ Optimised \texttt{critical}: The \(\pi\) Example}
+
+This is the central lesson of Task~1. The same problem can be solved with
+\texttt{critical} in two ways with dramatically different performance.
+
+\textbf{Naive version} --- one critical section per iteration:
+
+\begin{lstlisting}[language=C, caption={Naive critical: every iteration serialised.}]
+double sum = 0.0;
+double h = 1.0 / N;
+
+#pragma omp parallel
+{
+    nthreads = omp_get_num_threads();
+
+    #pragma omp for
+    for (long i = 1; i <= N; i++) {
+        double x = (i - 0.5) * h;        // private: declared inside loop
+        #pragma omp critical
+        {
+            sum += 4.0 / (1.0 + x*x);    // every iteration waits for lock
+        }
+    }
+}
+double pi = sum * h;
+// Performance: WORSE than serial. Lock overhead on every iteration.
+\end{lstlisting}
+
+\textbf{Optimised version} --- accumulate locally, one critical per thread:
+
+\begin{lstlisting}[language=C, caption={Optimised critical: contention only once per thread.}]
+double sum = 0.0;
+double h = 1.0 / N;
+
+#pragma omp parallel
+{
+    nthreads = omp_get_num_threads();
+    double local_sum = 0.0;               // private: declared inside region
+
+    #pragma omp for
+    for (long i = 1; i <= N; i++) {
+        double x = (i - 0.5) * h;
+        local_sum += 4.0 / (1.0 + x*x); // no sharing: no waiting
+    }
+
+    #pragma omp critical                  // entered ONCE per thread
+    {
+        sum += local_sum;
+    }
+}
+double pi = sum * h;
+// Performance: ~T x speedup. Critical section has T contentions, not N.
+\end{lstlisting}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[font=\small, >=Stealth]
+%--- Naive ---
+\node[font=\normalsize\bfseries] at (2.0, 6.0) {Naive \texttt{critical}};
+\foreach \t/\y in {0/5.2, 1/4.4, 2/3.6, 3/2.8} {
+    % work blocks
+    \foreach \x in {0.2, 0.8, 1.4, 2.0, 2.6, 3.2} {
+        \node[draw, fill=blue!20, minimum width=0.35cm, minimum height=0.45cm,
+              inner sep=0] at (\x, \y) {};
+    }
+    % critical blocks (red = waiting/locked)
+    \foreach \x in {0.5, 1.1, 1.7, 2.3, 2.9, 3.5} {
+        \node[draw, fill=red!50, minimum width=0.2cm, minimum height=0.45cm,
+              inner sep=0] at (\x, \y) {};
+    }
+    \node[left, font=\scriptsize] at (-0.1, \y) {T\t};
+}
+
+%--- Optimised ---
+\node[font=\normalsize\bfseries] at (8.5, 6.0) {Optimised \texttt{critical}};
+\foreach \t/\y in {0/5.2, 1/4.4, 2/3.6, 3/2.8} {
+    \node[draw, fill=blue!20, minimum width=3.8cm, minimum height=0.45cm,
+          inner sep=0] at (7.5, \y) {\scriptsize local work};
+    \node[draw, fill=red!50, minimum width=0.35cm, minimum height=0.45cm,
+          inner sep=0] at (9.55, \y) {};
+    \node[left, font=\scriptsize] at (5.4, \y) {T\t};
+}
+
+%--- Legend ---
+\node[draw, fill=blue!20, minimum width=0.4cm, minimum height=0.35cm]
+     at (1.0, 2.0) {};
+\node[right, font=\scriptsize] at (1.25, 2.0) {compute};
+\node[draw, fill=red!50, minimum width=0.4cm, minimum height=0.35cm]
+     at (2.5, 2.0) {};
+\node[right, font=\scriptsize] at (2.75, 2.0) {critical (lock)};
+\end{tikzpicture}
+\caption{Naive (left): each iteration acquires a lock --- $N$ contentions, fully
+serialised. Optimised (right): each thread accumulates locally then merges once
+--- $T$ contentions, near-linear speedup.}
+\label{fig:critical}
+\end{figure}
+
+\subsection{The \texttt{atomic} Directive}
+
+For simple scalar read-modify-write operations, \texttt{atomic} maps to a
+single hardware atomic instruction (e.g., \texttt{LOCK ADD} on x86). It is
+faster than \texttt{critical} for these specific patterns.
+
+\begin{lstlisting}[language=C, caption={\texttt{atomic} for simple updates.}]
+// Supported: +=, -=, *=, /=, &=, |=, ^=, ++, --
+#pragma omp atomic
+sum += local_contribution;    // single hardware instruction: no mutex
+
+// NOT supported: complex expressions, function calls
+#pragma omp critical           // must use critical for this
+{
+    sum += f(x) * g(y);        // cannot be expressed as a single atomic op
+}
+\end{lstlisting}
+
+\subsection{The \texttt{reduction} Clause}
+
+The \texttt{reduction(op:var)} clause automates the local-accumulate-then-merge
+pattern. OpenMP:
+\begin{enumerate}
+    \item Creates a \textbf{private copy} of \texttt{var} for each thread,
+          initialised to the \emph{identity element} of \texttt{op}
+          (e.g., \texttt{0.0} for \texttt{+}).
+    \item Each thread updates its private copy freely without synchronisation.
+    \item At the end of the region, all private copies are combined with
+          \texttt{op} into the original shared variable --- often implemented
+          as a parallel reduction tree.
+\end{enumerate}
+
+\begin{lstlisting}[language=C, caption={Reduction for the \(\pi\) integral --- the cleanest version.}]
+double sum = 0.0;
+double h = 1.0 / N;
+
+#pragma omp parallel for reduction(+:sum)
+for (long i = 1; i <= N; i++) {
+    double x = (i - 0.5) * h;
+    sum += 4.0 / (1.0 + x*x);
+}
+double pi = sum * h;
+// Performance: best of all three. Thread-safe, near-zero overhead.
+\end{lstlisting}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[font=\small, >=Stealth]
+% Thread partial sums level 0
+\foreach \x/\n/\v in {0/0/s_0, 2.5/1/s_1, 5/2/s_2, 7.5/3/s_3} {
+    \node[draw, fill=blue!20, minimum width=1.8cm, minimum height=0.7cm]
+          (p\n) at (\x, 4) {$\mathtt{\v}$};
+    \node[font=\scriptsize, above=2pt] at (\x, 4.35) {Thread \n};
+}
+% Level 1
+\node[draw, fill=green!25, minimum width=2.0cm, minimum height=0.7cm]
+     (r01) at (1.25, 2.2) {$s_0 + s_1$};
+\node[draw, fill=green!25, minimum width=2.0cm, minimum height=0.7cm]
+     (r23) at (6.25, 2.2) {$s_2 + s_3$};
+\draw[->] (p0.south) -- (r01.north);
+\draw[->] (p1.south) -- (r01.north);
+\draw[->] (p2.south) -- (r23.north);
+\draw[->] (p3.south) -- (r23.north);
+% Level 2
+\node[draw, fill=red!20, minimum width=2.4cm, minimum height=0.7cm]
+     (final) at (3.75, 0.4) {$\mathtt{sum} = s_0+s_1+s_2+s_3$};
+\draw[->] (r01.south) -- (final.north);
+\draw[->] (r23.south) -- (final.north);
+\node[font=\scriptsize, right=4pt] at (final.east)
+      {$O(\log T)$ steps};
+\end{tikzpicture}
+\caption{Tree reduction for 4 threads. Each thread computes a partial sum
+independently; the runtime combines them in $\lceil \log_2 T \rceil$ steps.}
+\label{fig:reduction}
+\end{figure}
+
+\textbf{Supported operators and their identity values:}
+
+\begin{center}
+\begin{tabular}{llll}
+\hline
+\textbf{Operator} & \textbf{Identity} & \textbf{Operator} & \textbf{Identity} \\
+\hline
+\texttt{+}   & \texttt{0}           & \texttt{||} & \texttt{0} \\
+\texttt{*}   & \texttt{1}           & \texttt{\&\&} & \texttt{1} \\
+\texttt{-}   & \texttt{0}           & \texttt{|}  & \texttt{0} \\
+\texttt{min} & $+\infty$            & \texttt{\&} & \texttt{\textasciitilde{}0} \\
+\texttt{max} & $-\infty$            & \texttt{\^{}} & \texttt{0} \\
+\hline
+\end{tabular}
+\end{center}
+
+\subsection{The \texttt{barrier} Directive}
+
+A \textbf{barrier} is a synchronisation point where every thread in the current
+team must arrive before any may proceed past it.
+
+\begin{lstlisting}[language=C, caption={Explicit barrier separating two phases.}]
+#pragma omp parallel
+{
+    int tid = omp_get_thread_num();
+    compute_phase1(tid);
+
+    #pragma omp barrier  // ALL threads must reach here before ANY continue
+
+    // Safe to use results from phase 1: all threads have written their part
+    compute_phase2(tid);
+}
+\end{lstlisting}
+
+\begin{mdframed}[backgroundcolor=red!8, linecolor=red!60!black, linewidth=1.5pt]
+\textbf{Deadlock Warning:} A barrier must be reached by \emph{every} thread in
+the team. Never place a barrier inside a conditional branch that only
+some threads will execute. The waiting threads will hang forever.
+
+\begin{lstlisting}[language=C]
+#pragma omp parallel
+{
+    if (omp_get_thread_num() == 0) {
+        do_work();
+        #pragma omp barrier  // DEADLOCK: only thread 0 reaches this!
+    }
+    // Threads 1..T-1 never reach the barrier and wait forever.
+}
+\end{lstlisting}
+\end{mdframed}
+
+\subsection{The \texttt{ordered} Construct}
+
+Inside a \texttt{parallel for}, \texttt{ordered} forces a code block to execute
+in the same sequential order as the original loop, even though iterations run in
+parallel. The rest of each iteration still runs in parallel.
+
+\begin{lstlisting}[language=C, caption={\texttt{ordered}: parallel work, sequential output.}]
+#pragma omp parallel for ordered schedule(static,1)
+for (int i = 0; i < N; i++) {
+    double result = expensive_compute(i);   // runs in parallel
+
+    #pragma omp ordered
+    {
+        printf("i=%d result=%.4f\n", i, result);  // prints in order 0,1,2,...
+    }
+}
+\end{lstlisting}
+
+\textbf{Note}: the \texttt{ordered} clause must appear on the \texttt{for}
+pragma whenever \texttt{ordered} blocks are used inside the loop. Using
+\texttt{schedule(dynamic)} with \texttt{ordered} is allowed but incurs heavy
+overhead.
+
+\subsection{The \texttt{single} and \texttt{master} Constructs}
+
+\begin{lstlisting}[language=C, caption={\texttt{single} vs \texttt{master}.}]
+#pragma omp parallel
+{
+    // single: exactly one (unspecified) thread executes this block.
+    // Implicit barrier at the end: all threads wait for it to complete.
+    #pragma omp single
+    {
+        printf("Initialising (one thread only).\n");
+        init_shared_data();
+    }
+    // All threads guaranteed to see the initialised data here.
+
+    do_parallel_work();
+
+    // master: only thread 0 executes this. NO implicit barrier.
+    #pragma omp master
+    {
+        printf("Master checkpoint.\n");
+        // Other threads do NOT wait here -- be careful!
+    }
+}
+\end{lstlisting}
+
+\subsection{The \texttt{sections} Construct}
+
+\texttt{sections} distributes explicitly labelled code blocks among threads.
+Each \texttt{section} is executed by exactly one thread.
+
+\begin{lstlisting}[language=C, caption={\texttt{sections} for task decomposition.}]
+#pragma omp parallel sections
+{
+    #pragma omp section
+    {
+        printf("Thread %d does task A\n", omp_get_thread_num());
+        task_A();
+    }
+
+    #pragma omp section
+    {
+        printf("Thread %d does task B\n", omp_get_thread_num());
+        task_B();
+    }
+
+    #pragma omp section
+    {
+        printf("Thread %d does task C\n", omp_get_thread_num());
+        task_C();
+    }
+}
+// Implicit barrier: all sections finished before continuing
+\end{lstlisting}
+
+The number of threads used is at most the number of sections. Extra threads
+are idle. Use \texttt{nowait} if no barrier is needed after the sections.
+
+%%========================================================================
+\section{Performance Analysis and Benchmarking}
+%%========================================================================
+
+\subsection{Amdahl's Law}
+
+Let $f$ be the \emph{serial fraction} of a program: the fraction of time that
+cannot be parallelised. The maximum speedup using $T$ threads is:
+
+\[
+    S(T) = \frac{1}{f + \dfrac{1-f}{T}}
+    \qquad \xrightarrow{T \to \infty} \qquad \frac{1}{f}
+\]
+
+Even if 95\% of your code is parallel, the maximum possible speedup is
+$1/0.05 = 20\times$, regardless of how many cores you have. Identifying
+and minimising the serial fraction is therefore the most impactful
+performance optimisation.
+
+\subsection{Strong and Weak Scaling}
+
+\textbf{Strong scaling}: fix the total problem size; increase $T$.
+The ideal speedup is $S(T) = T$ (linear). Efficiency is $E(T) = S(T)/T$.
+Measured by plotting $T_1 / T_T$ vs.\ $T$.
+
+\textbf{Weak scaling}: increase both $T$ and the problem size proportionally
+(each thread always processes the same amount of work). The ideal runtime is
+constant. Deviations come from synchronisation overhead and serial fractions
+that grow with $T$.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[>=Stealth, font=\small]
+%--- Strong scaling ---
+\begin{scope}
+\draw[->] (0,0) -- (4.8,0) node[right] {Threads $T$};
+\draw[->] (0,0) -- (0,4.0) node[above] {Speedup $S$};
+% Tick marks
+\foreach \x/\l in {1/2, 2/4, 3/8, 4/16} {
+    \draw (\x, 0.05) -- (\x, -0.05);
+    \node[below, font=\scriptsize] at (\x,0) {\l};
+}
+\foreach \y/\l in {1/2, 2/4, 3/8} {
+    \draw (0.05, \y) -- (-0.05, \y);
+    \node[left, font=\scriptsize] at (0,\y) {\l};
+}
+% Ideal
+\draw[blue, thick] (0,0) -- (4,3.6) node[right, font=\scriptsize] {Ideal};
+% Real (Amdahl, f=0.05)
+\draw[red, thick] (0,0) .. controls (1,0.9) and (2,1.6) .. (4,2.2)
+     node[right, font=\scriptsize] {Real};
+% Label
+\node[font=\bfseries] at (2.2, -0.7) {Strong Scaling};
+\end{scope}
+
+%--- Weak scaling ---
+\begin{scope}[xshift=6.5cm]
+\draw[->] (0,0) -- (4.8,0) node[right] {Threads $T$};
+\draw[->] (0,0) -- (0,4.0) node[above] {Time};
+\foreach \x/\l in {1/2, 2/4, 3/8, 4/16} {
+    \draw (\x, 0.05) -- (\x, -0.05);
+    \node[below, font=\scriptsize] at (\x,0) {\l};
+}
+% Ideal
+\draw[blue, thick] (0,2.0) -- (4,2.0) node[right, font=\scriptsize] {Ideal};
+% Real
+\draw[red, thick] (0,2.0) .. controls (2,2.1) and (3,2.5) .. (4,3.1)
+     node[right, font=\scriptsize] {Real};
+\node[font=\bfseries] at (2.2, -0.7) {Weak Scaling};
+\end{scope}
+\end{tikzpicture}
+\caption{Ideal vs.\ real strong scaling (left) and weak scaling (right).
+Deviations from ideal in strong scaling arise from Amdahl's serial fraction,
+synchronisation overhead, and load imbalance. In weak scaling, constant runtime
+is ideal; rising runtime indicates growing overhead.}
+\label{fig:scaling}
+\end{figure}
+
+\subsection{Benchmarking Workflow}
+
+\begin{lstlisting}[language=C, caption={Complete benchmarking pattern.}]
+#include <omp.h>
+#include <stdio.h>
+
+int main() {
+    // 1. Warm-up run (fill caches, JIT any lazy initialisation)
+    run_computation();
+
+    // 2. Timed run(s) -- run 5 times, take minimum for stability
+    double best = 1e99;
+    for (int rep = 0; rep < 5; rep++) {
+        double t0 = omp_get_wtime();
+        run_computation();
+        double t1 = omp_get_wtime();
+        if (t1 - t0 < best) best = t1 - t0;
+    }
+    printf("Best wall time: %.6f s\n", best);
+
+    // 3. Compute speedup relative to single-thread time T_1
+    // Speedup S(T) = T_1 / T_T
+    // Efficiency E(T) = S(T) / T
+    return 0;
+}
+\end{lstlisting}
+
+\textbf{On Euler}: always use the same node type (\texttt{--constraint=EPYC\_7763})
+for reproducible results. Other jobs sharing the node can pollute your timings.
+Pin threads with \texttt{OMP\_PROC\_BIND=close} to prevent the OS from migrating
+threads between cores during execution.
+
+\subsection{False Sharing}
+
+\textbf{False sharing} is a cache-coherency performance bug --- not a correctness
+bug. A CPU cache operates at the granularity of a \textbf{cache line} (64 bytes
+on x86). When two threads write to \emph{different} variables that happen to
+share a cache line, every write by one thread forces the other thread's cached
+copy of the \emph{entire line} to be invalidated and reloaded, even though the
+two variables are logically independent.
+
+\begin{lstlisting}[language=C, caption={False sharing in histogram computation.}]
+int hist[16];   // 16 x 4 bytes = 64 bytes = exactly ONE cache line
+
+#pragma omp parallel for
+for (long i = 0; i < VEC_SIZE; i++) {
+    hist[vec[i]]++;   // Thread 0 writes hist[0], Thread 1 writes hist[1]:
+                      // different variables, same cache line!
+                      // -> constant mutual invalidation -> massive slowdown
+}
+\end{lstlisting}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[font=\scriptsize, >=Stealth]
+% Cache line
+\node[font=\small\bfseries, above] at (4.64, 3.2)
+     {One 64-byte cache line};
+\foreach \i/\col in {
+    0/blue!40, 1/red!40,  2/blue!40, 3/red!40,
+    4/blue!40, 5/red!40,  6/blue!40, 7/red!40,
+    8/blue!40, 9/red!40, 10/blue!40,11/red!40,
+   12/blue!40,13/red!40, 14/blue!40,15/red!40}{
+    \node[draw, fill=\col, minimum width=0.58cm, minimum height=0.58cm,
+          inner sep=0] at (0.58*\i, 2.8) {\tiny h[\i]};
+}
+% Arrows and labels
+\draw[->, blue!70!black, thick] (0, 1.8) -- (0, 2.5)
+      node[midway, left, font=\scriptsize]{T0 writes};
+\draw[->, red!70!black, thick] (0.58, 1.8) -- (0.58, 2.5)
+      node[midway, right, font=\scriptsize]{T1 writes};
+% Invalidation arrow
+\draw[<->, orange!80!black, thick, dashed] (0, 0.9) -- (9.28, 0.9)
+      node[midway, above, font=\scriptsize]{entire line invalidated on every write};
+% Labels
+\node[draw, fill=blue!40, minimum width=0.4cm, minimum height=0.4cm]
+     at (0.3, 0.3) {};
+\node[right] at (0.6, 0.3) {Thread 0 owns};
+\node[draw, fill=red!40, minimum width=0.4cm, minimum height=0.4cm]
+     at (3.5, 0.3) {};
+\node[right] at (3.8, 0.3) {Thread 1 owns};
+\end{tikzpicture}
+\caption{False sharing: Thread~0 and Thread~1 write to logically independent
+histogram bins, but all bins fit in one 64-byte cache line. Each write
+invalidates the entire line in the other CPU's cache, causing constant traffic
+on the memory bus.}
+\label{fig:falsesharing}
+\end{figure}
+
+\textbf{Fix}: give each thread a private copy of the histogram and merge at the
+end.
+
+\begin{lstlisting}[language=C, caption={Eliminating false sharing with thread-local histograms.}]
+#define BINS 16
+int hist[BINS];
+memset(hist, 0, sizeof(hist));
+
+#pragma omp parallel
+{
+    int local_hist[BINS];           // private: on each thread's own stack
+    memset(local_hist, 0, sizeof(local_hist));
+
+    #pragma omp for schedule(static)
+    for (long i = 0; i < VEC_SIZE; i++) {
+        local_hist[vec[i]]++;       // no sharing: no cache-line contention
+    }
+
+    // Merge: one critical section per thread (T contentions, not VEC_SIZE)
+    #pragma omp critical
+    {
+        for (int b = 0; b < BINS; b++)
+            hist[b] += local_hist[b];
+    }
+}
+\end{lstlisting}
+
+%%========================================================================
+\section{The Five OpenMP Bug Classes}
+%%========================================================================
+
+This section directly maps to Task~3 of the assignment.
+
+\subsection{Bug 1 --- Wrong Variable Scope (\texttt{tid} not private)}
+
+\begin{lstlisting}[language=C, caption={Bug: shared \texttt{tid} causes race on thread ID.}]
+// BUGGY
+int tid;                      // declared outside: SHARED
+
+#pragma omp parallel
+{
+    tid = omp_get_thread_num();  // race: all threads write same location
+    printf("Thread %d\n", tid); // tid may be wrong (belongs to another thread)
+}
+
+// FIX 1: declare inside the parallel region (automatically private)
+#pragma omp parallel
+{
+    int tid = omp_get_thread_num();  // private by scope
+    printf("Thread %d\n", tid);
+}
+
+// FIX 2: explicit private clause
+#pragma omp parallel private(tid)
+{
+    tid = omp_get_thread_num();
+    printf("Thread %d\n", tid);
+}
+\end{lstlisting}
+
+\textbf{Root cause}: any variable declared outside a parallel region is shared
+by default. Writing to it from multiple threads without synchronisation is a
+race condition.
+
+\subsection{Bug 2 --- Missing \texttt{private} on Loop Variable}
+
+\begin{lstlisting}[language=C, caption={Bug: loop variables or shared accumulators cause races.}]
+// BUGGY: sum is shared, loop reduction is incorrect
+int sum = 0;
+#pragma omp parallel for
+for (int i = 0; i < 1000000; i++) {
+    sum += i;                  // race on sum
+}
+
+// Also: thread-zero reporting requires nthreads to be set correctly.
+// If nthreads is assigned in a parallel region and then printed after,
+// the pattern is correct only if the assignment is thread-safe.
+int nthreads;
+#pragma omp parallel
+{
+    nthreads = omp_get_num_threads(); // technically a race: all threads write
+    #pragma omp barrier
+
+    #pragma omp single
+    printf("Total threads: %d\n", nthreads); // now safe after barrier
+
+    // FIX for sum:
+    #pragma omp for reduction(+:sum)
+    for (int i = 0; i < 1000000; i++) {
+        sum += i;
+    }
+}
+\end{lstlisting}
+
+\subsection{Bug 3 --- Deadlock from Barrier Inside a Conditional}
+
+\begin{lstlisting}[language=C, caption={Bug: barrier only reachable by some threads causes deadlock.}]
+// BUGGY
+#pragma omp parallel sections
+{
+    #pragma omp section
+    {
+        // Thread A adds arrays a and b into c
+        for (int i = 0; i < N; i++) c[i] = a[i] + b[i];
+
+        // WRONG: barrier inside sections is forbidden --
+        // not all threads reach it (only the thread executing this section does)
+        #pragma omp barrier   // DEADLOCK or compile error
+    }
+
+    #pragma omp section
+    {
+        for (int i = 0; i < N; i++) d[i] = c[i] * 2.0;
+    }
+}
+
+// FIX: use separate parallel regions or restructure so all threads hit the barrier
+#pragma omp parallel
+{
+    #pragma omp for
+    for (int i = 0; i < N; i++) c[i] = a[i] + b[i];
+    // implicit barrier here: all threads have finished writing c
+
+    #pragma omp for
+    for (int i = 0; i < N; i++) d[i] = c[i] * 2.0;
+}
+\end{lstlisting}
+
+\textbf{Rule}: a \texttt{barrier} inside a \texttt{sections} or \texttt{single}
+block is either illegal (compile error) or a deadlock, because not all threads
+execute that block.
+
+\subsection{Bug 4 --- Stack Overflow from Large Private Arrays}
+
+\begin{lstlisting}[language=C, caption={Bug: declaring a large array as private overflows thread stacks.}]
+// BUGGY: each thread's stack is typically 8MB
+#pragma omp parallel
+{
+    double big[1000000];   // 8 MB per thread: stack overflow!
+    // Symptom: segfault, or silent memory corruption
+}
+
+// FIX 1: allocate on the heap
+#pragma omp parallel
+{
+    double *big = (double*)malloc(1000000 * sizeof(double));
+    if (big == NULL) { fprintf(stderr, "malloc failed\n"); exit(1); }
+    // ... use big ...
+    free(big);
+}
+
+// FIX 2: increase the OpenMP thread stack size
+// export OMP_STACKSIZE=64M   (before running)
+// ulimit -s unlimited         (also sometimes needed)
+\end{lstlisting}
+
+\subsection{Bug 5 --- Deadlock from Lock Inversion}
+
+\begin{lstlisting}[language=C, caption={Bug: acquiring two locks in different orders causes deadlock.}]
+omp_lock_t lockA, lockB;
+omp_init_lock(&lockA);
+omp_init_lock(&lockB);
+
+// BUGGY: Thread 0 acquires A then B; Thread 1 acquires B then A
+// If Thread 0 holds A and Thread 1 holds B, both wait forever.
+
+#pragma omp parallel sections
+{
+    #pragma omp section     // Thread 0
+    {
+        omp_set_lock(&lockA);
+        omp_set_lock(&lockB);   // waits if Thread 1 holds lockB
+        do_work();
+        omp_unset_lock(&lockB);
+        omp_unset_lock(&lockA);
+    }
+
+    #pragma omp section     // Thread 1
+    {
+        omp_set_lock(&lockB);
+        omp_set_lock(&lockA);   // waits if Thread 0 holds lockA --> DEADLOCK
+        do_work();
+        omp_unset_lock(&lockA);
+        omp_unset_lock(&lockB);
+    }
+}
+
+// FIX: always acquire locks in the same global order everywhere
+// Both threads acquire A first, then B: deadlock impossible.
+\end{lstlisting}
+
+\textbf{General rule}: if your program needs multiple locks, establish a
+\textbf{global lock ordering} and always acquire locks in that order in all
+threads.
+
+%%========================================================================
+\section{Parallelising Loop Recurrences}
+\label{sec:loopdeps}
+%%========================================================================
+
+\subsection{The Problem}
+
+A \textbf{loop-carried dependency} exists when iteration $n$ reads a value
+written by iteration $n-1$. This is the pattern in Task~5:
+
+\begin{lstlisting}[language=C, caption={Serial recurrence: each iteration depends on the previous.}]
+double up = 1.00001;
+double Sn = 1.0;
+double opt[N+1];
+
+for (int n = 0; n <= N; n++) {
+    opt[n] = Sn;
+    Sn *= up;          // Sn[n] = Sn[n-1] * up: loop-carried dependency!
+}
+// After the loop: opt[n] = up^n (exactly)
+\end{lstlisting}
+
+Naively adding \texttt{\#pragma omp parallel for} is incorrect: Thread~$k$
+reads \texttt{Sn} that may not yet have been written by Thread~$k-1$.
+
+\subsection{The Solution: Precompute Chunk Starting Values}
+
+The key insight is that $\text{opt}[n] = \texttt{up}^n$ has a closed form.
+Each thread can independently compute the starting value of \texttt{Sn} for
+its first iteration using one \texttt{pow} call \emph{per thread} (not per
+iteration), then multiply locally from there:
+
+\begin{lstlisting}[language=C, caption={Correct parallelisation of the recurrence.}]
+double up   = 1.00001;
+double Sn   = 1.0;
+double opt[N+1];
+
+// Strategy:
+// 1. firstprivate(Sn): each thread gets a private Sn initialised to 1.0
+// 2. Each thread computes the correct starting value for its first iteration
+// 3. Thread multiplies locally -- no sharing at all during the loop
+// 4. lastprivate(Sn): after the loop, Sn holds the value from the last iteration
+
+#pragma omp parallel for firstprivate(Sn) lastprivate(Sn) schedule(static)
+for (int n = 0; n <= N; n++) {
+    // For thread handling chunk starting at n_start:
+    // its private Sn should be up^(n_start) at entry to the chunk.
+    //
+    // With schedule(static) and chunk = ceil((N+1)/T):
+    // thread tid's first iteration is n_start = tid * chunk_size.
+    //
+    // OpenMP does NOT set this for us with firstprivate alone.
+    // We need a setup step. Two approaches follow.
+    opt[n] = Sn;
+    Sn *= up;
+}
+// Sn = up^N after the loop (from lastprivate)
+\end{lstlisting}
+
+\textbf{Correct implementation} using a setup phase inside the parallel region:
+
+\begin{lstlisting}[language=C, caption={Full correct implementation with per-thread initialisation.}]
+double up = 1.00001;
+double Sn = 1.0;
+double opt[N+1];
+
+#pragma omp parallel firstprivate(Sn) lastprivate(Sn)
+{
+    int tid      = omp_get_thread_num();
+    int nthreads = omp_get_num_threads();
+
+    // Compute the chunk boundaries for this thread (static schedule)
+    long chunk = (N + 1 + nthreads - 1) / nthreads; // ceiling division
+    long n_start = tid * chunk;
+    long n_end   = n_start + chunk;
+    if (n_end > N + 1) n_end = N + 1;
+
+    // Set this thread's private Sn to the correct starting value: up^n_start
+    // pow() is called ONCE per thread, not once per iteration
+    Sn = pow(up, (double)n_start);
+
+    // Now the local loop has no dependency: Sn is initialised correctly
+    for (long n = n_start; n < n_end; n++) {
+        opt[n] = Sn;
+        Sn *= up;       // purely local multiplication, no sharing
+    }
+    // lastprivate: after the parallel region, Sn = value from last iteration
+}
+// Sn = up^N here
+\end{lstlisting}
+
+\textbf{Why this works and is efficient}:
+\begin{itemize}
+    \item \texttt{pow} is called exactly once per thread (expensive but rare).
+    \item Inside the loop, only cheap multiplications occur.
+    \item No synchronisation is needed inside the loop.
+    \item \texttt{lastprivate} correctly propagates the final \texttt{Sn}.
+\end{itemize}
+
+%%========================================================================
+\section{OpenMP Tasks}
+%%========================================================================
+
+\subsection{Motivation: Beyond Loop Parallelism}
+
+\texttt{parallel for} requires knowing the iteration count before the loop
+starts and assumes independent iterations. For \textbf{recursive algorithms}
+(quicksort, tree traversal), \textbf{graph algorithms}, and
+\textbf{producer-consumer} patterns, the work structure is only revealed at
+runtime. OpenMP \textbf{tasks} solve this problem.
+
+A \textbf{task} is an explicit, schedulable unit of work with its own data
+environment. The runtime maintains a \textbf{task pool}: threads that are free
+pull tasks from the pool and execute them.
+
+\subsection{Task Basics}
+
+\begin{lstlisting}[language=C, caption={Creating and waiting for tasks.}]
+#pragma omp parallel
+{
+    #pragma omp single   // only one thread creates tasks; others wait in pool
+    {
+        for (int i = 0; i < N; i++) {
+            #pragma omp task firstprivate(i)  // create a task
+            {
+                process(i);   // body executes asynchronously
+            }
+        }
+        // Explicit synchronisation: wait for all created tasks to complete
+        #pragma omp taskwait
+        printf("All tasks done.\n");
+    }   // implicit barrier at end of single
+}
+\end{lstlisting}
+
+\textbf{Data environment of tasks}: by default, variables that are
+\texttt{shared} in the enclosing context are \texttt{shared} in the task;
+variables local to the task-creation scope are \texttt{firstprivate}
+(copied at task-creation time). In the loop above, \texttt{i} must be
+\texttt{firstprivate} so each task captures its own copy --- otherwise all
+tasks share the same \texttt{i} which changes as the loop proceeds.
+
+\subsection{Recursive Parallelism: Quicksort}
+
+\begin{lstlisting}[language=C, caption={Quicksort parallelised with OpenMP tasks.}]
+void quicksort(int *arr, long left, long right) {
+    if (left >= right) return;
+
+    long p = partition(arr, left, right);
+
+    #pragma omp task             // task for left sub-array
+    quicksort(arr, left, p - 1);
+
+    #pragma omp task             // task for right sub-array
+    quicksort(arr, p + 1, right);
+
+    #pragma omp taskwait         // wait for both sub-tasks before returning
+}
+
+int main() {
+    // ...
+    #pragma omp parallel
+    {
+        #pragma omp single
+        quicksort(arr, 0, N - 1);
+    }   // implicit barrier: all tasks finish here
+    return 0;
+}
+\end{lstlisting}
+
+\textbf{Problem with naive task quicksort}: for $N = 10^7$ elements the
+recursion creates millions of tasks. Task creation overhead (enqueue, data
+copy, scheduling) dominates over the actual sorting work. We need to cut off
+task creation at a suitable recursion depth.
+
+\subsection{The \texttt{final} Clause}
+
+\texttt{final(expr)} stops creating new tasks when \texttt{expr} is true.
+The task is then \textbf{undeferred}: it executes immediately in the current
+thread, serially, and any tasks created inside it are also undeferred
+(they do not go into the pool).
+
+\begin{lstlisting}[language=C, caption={Quicksort with \texttt{final} cut-off.}]
+// Tune THRESHOLD experimentally (see hint below)
+#define THRESHOLD 10000
+
+void quicksort(int *arr, long left, long right) {
+    if (left >= right) return;
+
+    long size = right - left + 1;
+    long p    = partition(arr, left, right);
+
+    // When the sub-array is small, run serially: no task overhead
+    #pragma omp task final(size <= THRESHOLD)
+    quicksort(arr, left, p - 1);
+
+    #pragma omp task final(size <= THRESHOLD)
+    quicksort(arr, p + 1, right);
+
+    #pragma omp taskwait
+}
+\end{lstlisting}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[>=Stealth, font=\scriptsize,
+    tsk/.style={draw, rounded corners=3pt, fill=blue!20,
+                minimum width=1.1cm, minimum height=0.5cm},
+    ser/.style={draw, rounded corners=3pt, fill=gray!30,
+                minimum width=0.9cm, minimum height=0.5cm}]
+% Root
+\node[tsk] (root) at (4.5, 5.5) {root};
+% Level 1
+\node[tsk] (l1)   at (2.0, 4.3) {L};
+\node[tsk] (r1)   at (7.0, 4.3) {R};
+\draw[->] (root) -- (l1);
+\draw[->] (root) -- (r1);
+% Level 2
+\node[tsk] (ll)   at (0.8, 3.1) {LL};
+\node[tsk] (lr)   at (3.2, 3.1) {LR};
+\node[tsk] (rl)   at (5.8, 3.1) {RL};
+\node[tsk] (rr)   at (8.2, 3.1) {RR};
+\draw[->] (l1) -- (ll);
+\draw[->] (l1) -- (lr);
+\draw[->] (r1) -- (rl);
+\draw[->] (r1) -- (rr);
+% Level 3 (serial)
+\foreach \x in {0.2,1.4,2.6,3.8,5.0,6.2,7.4,8.6} {
+    \node[ser] at (\x, 1.9) {\tiny serial};
+}
+\draw[->] (ll) -- (0.2, 2.2);
+\draw[->] (ll) -- (1.4, 2.2);
+\draw[->] (lr) -- (2.6, 2.2);
+\draw[->] (lr) -- (3.8, 2.2);
+\draw[->] (rl) -- (5.0, 2.2);
+\draw[->] (rl) -- (6.2, 2.2);
+\draw[->] (rr) -- (7.4, 2.2);
+\draw[->] (rr) -- (8.6, 2.2);
+% Threshold line
+\draw[dashed, red!70!black, thick] (-0.2, 2.55) -- (9.2, 2.55);
+\node[right, red!70!black] at (9.2, 2.55) {\textbf{final} threshold};
+% Legend
+\node[tsk, minimum width=0.7cm] at (1.0, 0.9) {};
+\node[right] at (1.4, 0.9) {parallel task};
+\node[ser, minimum width=0.7cm] at (4.0, 0.9) {};
+\node[right] at (4.4, 0.9) {serial (final)};
+\end{tikzpicture}
+\caption{Quicksort task tree with \texttt{final}. Above the threshold: each
+recursive call spawns two tasks, exploiting parallelism. Below the threshold:
+\texttt{final} triggers and the recursion executes serially in the current
+thread, eliminating per-task overhead for small sub-arrays.}
+\label{fig:tasktree}
+\end{figure}
+
+\textbf{How to choose \texttt{THRESHOLD} scientifically}:
+\begin{enumerate}
+    \item Run the parallel quicksort for a fixed large $N$ with several
+          candidate threshold values (e.g., 1000, 5000, 10000, 50000).
+    \item For each, run 5--10 times and take the minimum time.
+    \item Plot threshold vs.\ minimum time. The optimal threshold is at the
+          minimum of this curve.
+    \item Verify that the result is reproducible across runs.
+\end{enumerate}
+
+\subsection{The \texttt{taskgroup} Construct}
+
+\texttt{taskwait} waits only for \emph{directly} created child tasks, not for
+tasks created by those children. \texttt{taskgroup} waits for the entire
+\emph{subtree} of tasks created within its scope.
+
+\begin{lstlisting}[language=C, caption={\texttt{taskgroup} vs \texttt{taskwait}.}]
+#pragma omp taskgroup
+{
+    // All tasks created here, AND all tasks they create, must complete
+    // before the taskgroup exits.
+    #pragma omp task
+    {
+        // ... this task may create more tasks ...
+        #pragma omp task
+        { do_nested_work(); }
+    }
+}
+// ALL nested tasks guaranteed done here (unlike taskwait)
+\end{lstlisting}
+
+%%========================================================================
+\section{The OpenMP Memory Model}
+%%========================================================================
+
+OpenMP uses a \textbf{relaxed memory consistency} model. Each thread may hold
+a temporary private view of shared variables that differs from the values in
+main memory. This is a hardware reality: modern CPUs have multi-level caches,
+store buffers, and out-of-order execution pipelines.
+
+A \textbf{flush} operation forces a thread's temporary view to be consistent
+with main memory for a specified set of variables. Explicit \texttt{flush}
+directives are rarely needed because OpenMP inserts them automatically at:
+
+\begin{itemize}
+    \item Entry and exit of every \texttt{parallel} region
+    \item Entry and exit of every \texttt{critical} section
+    \item Every \texttt{barrier} (explicit or implicit)
+    \item \texttt{omp\_set\_lock} and \texttt{omp\_unset\_lock} calls
+    \item Exit of \texttt{ordered} regions
+\end{itemize}
+
+For all programs in this assignment the automatic flush points are sufficient.
+You will not need explicit \texttt{flush} directives.
+
+%%========================================================================
+\section{Nested Parallelism and the \texttt{num\_threads} Clause}
+%%========================================================================
+
+OpenMP supports \textbf{nested parallelism}: a \texttt{parallel} region inside
+another \texttt{parallel} region. By default, nested parallel regions run with
+1 thread (i.e., serially). To enable true nested parallelism:
+
+\begin{lstlisting}[language=C, caption={Enabling and using nested parallelism.}]
+#include <omp.h>
+
+omp_set_nested(1);          // enable nested parallelism
+// or: export OMP_NESTED=true
+
+#pragma omp parallel num_threads(4)   // outer team: 4 threads
+{
+    int tid = omp_get_thread_num();
+
+    // Each of the 4 threads spawns its own inner team of 2
+    #pragma omp parallel num_threads(2)
+    {
+        printf("outer %d, inner %d\n",
+               tid, omp_get_thread_num());
+    }
+    // Total potential threads: 4 * 2 = 8
+}
+\end{lstlisting}
+
+\textbf{The \texttt{num\_threads(N)} clause} overrides all other thread-count
+settings for that specific parallel region. It is the highest-priority
+mechanism for setting thread count and applies to one region only.
+
+\textbf{Warning}: nested parallelism can create far more threads than cores
+(e.g., 64 outer $\times$ 64 inner = 4096 threads on a 64-core machine),
+causing severe oversubscription and performance degradation. Use it only
+when the outer parallelism level does not already saturate all cores.
+
+%%========================================================================
+\section{Complete Assignment Walkthrough}
+%%========================================================================
+
+\subsection[Task 1 --- Computing pi: All Three Versions]{Task 1 --- Computing \(\pi\): All Three Versions}
+
+\begin{lstlisting}[language=C, caption={All three versions for the \(\pi\) assignment, correctly structured.}]
+#include <omp.h>
+#include <stdio.h>
+#include <stdint.h>
+
+void pi_naive_critical(uint64_t N) {
+    double h = 1.0 / N, sum = 0.0;
+    int nthreads;
+
+    double t0 = omp_get_wtime();
+    #pragma omp parallel
+    {
+        #pragma omp single
+        nthreads = omp_get_num_threads();   // safe: single thread writes
+
+        #pragma omp for
+        for (uint64_t i = 1; i <= N; i++) {
+            double x = (i - 0.5) * h;      // private (declared inside loop)
+            #pragma omp critical
+            { sum += 4.0 / (1.0 + x*x); }  // serialised every iteration
+        }
+    }
+    double pi = sum * h;
+    printf("[naive  ] pi=%.15f  T=%d  time=%.4fs\n",
+           pi, nthreads, omp_get_wtime()-t0);
+}
+
+void pi_opt_critical(uint64_t N) {
+    double h = 1.0 / N, sum = 0.0;
+    int nthreads;
+
+    double t0 = omp_get_wtime();
+    #pragma omp parallel
+    {
+        #pragma omp single
+        nthreads = omp_get_num_threads();
+
+        double local_sum = 0.0;            // private by scope
+
+        #pragma omp for
+        for (uint64_t i = 1; i <= N; i++) {
+            double x = (i - 0.5) * h;
+            local_sum += 4.0 / (1.0 + x*x);
+        }
+
+        #pragma omp critical               // once per thread only
+        { sum += local_sum; }
+    }
+    double pi = sum * h;
+    printf("[opt    ] pi=%.15f  T=%d  time=%.4fs\n",
+           pi, nthreads, omp_get_wtime()-t0);
+}
+
+void pi_reduction(uint64_t N) {
+    double h = 1.0 / N, sum = 0.0;
+    int nthreads = 0;
+
+    double t0 = omp_get_wtime();
+    #pragma omp parallel reduction(+:sum)
+    {
+        #pragma omp single
+        nthreads = omp_get_num_threads();
+
+        #pragma omp for
+        for (uint64_t i = 1; i <= N; i++) {
+            double x = (i - 0.5) * h;
+            sum += 4.0 / (1.0 + x*x);    // each thread has private sum copy
+        }
+    }
+    double pi = sum * h;
+    printf("[reduce ] pi=%.15f  T=%d  time=%.4fs\n",
+           pi, nthreads, omp_get_wtime()-t0);
+}
+\end{lstlisting}
+
+\subsection{Task 2 --- Mandelbrot: Sequential Kernel and Parallelisation}
+
+\begin{lstlisting}[language=C, caption={Mandelbrot sequential kernel and parallel version.}]
+// Sequential kernel (fill in the TODO in mandel_seq.c)
+int n = 0;
+while (x2 + y2 <= 4.0 && n < MAX_ITERS) {
+    y  = 2.0 * x * y + cy;   // imaginary part: 2*Re*Im + cy
+    x  = x2 - y2 + cx;       // real part: Re^2 - Im^2 + cx
+    x2 = x * x;
+    y2 = y * y;
+    n++;
+}
+// After the loop: n == MAX_ITERS means c is in the set.
+// 'n' also used as color value.
+nTotalIterationsCount += n;
+
+// ---- Parallel version ----------------------------------------------------------------------------------------------------------
+
+// Option A: parallelize outer loop with dynamic scheduling
+#pragma omp parallel for schedule(dynamic, 4) \
+        reduction(+:nTotalIterationsCount)
+for (int j = 0; j < IMAGE_HEIGHT; j++) {
+    double cy = MIN_Y + j * fDeltaY;
+    for (int i = 0; i < IMAGE_WIDTH; i++) {
+        double cx = MIN_X + i * fDeltaX;
+        // ... compute pixel (i,j) using cx, cy ...
+        // ... ppm_plot(&pPpm, i, j, c, c, c); ...
+    }
+}
+
+// Option B: collapse both loops, schedule individual pixels
+// This maximises load-balancing granularity at the cost of higher overhead.
+#pragma omp parallel for collapse(2) schedule(dynamic, 32) \
+        reduction(+:nTotalIterationsCount)
+for (int j = 0; j < IMAGE_HEIGHT; j++) {
+    for (int i = 0; i < IMAGE_WIDTH; i++) {
+        // ... compute and plot pixel (i, j) ...
+    }
+}
+\end{lstlisting}
+
+\textbf{Why dynamic scheduling matters here}: pixels inside the Mandelbrot set
+always execute \texttt{MAX\_ITERS} iterations --- they are the most expensive.
+They cluster in bands. With static scheduling, the threads assigned to those
+bands do far more work than others. With \texttt{schedule(dynamic)}, threads
+that finish quickly pick up new work, balancing the load.
+
+\subsection{Task 4 --- Histogram: False Sharing and the Fix}
+
+\begin{lstlisting}[language=C, caption={Parallel histogram with false-sharing fix.}]
+// In hist_omp.cpp: replace the serial loop with:
+
+#define BINS 16
+int hist[BINS] = {0};
+
+#pragma omp parallel
+{
+    int local_hist[BINS];
+    for (int b = 0; b < BINS; b++) local_hist[b] = 0;
+
+    #pragma omp for schedule(static)
+    for (long i = 0; i < VEC_SIZE; i++) {
+        local_hist[vec[i]]++;
+    }
+
+    #pragma omp critical
+    for (int b = 0; b < BINS; b++)
+        hist[b] += local_hist[b];
+}
+\end{lstlisting}
+
+\subsection{Task 6 --- Quicksort: Tuning the \texttt{final} Threshold}
+
+\begin{lstlisting}[language=C, caption={Parallel quicksort with tuned final clause.}]
+#define QS_THRESHOLD 10000   // tune this: see Section 10.3
+
+void par_quicksort(int *arr, long left, long right) {
+    if (left >= right) return;
+    long p = partition(arr, left, right);
+
+    #pragma omp task final(right - left < QS_THRESHOLD)
+    par_quicksort(arr, left, p - 1);
+
+    #pragma omp task final(right - left < QS_THRESHOLD)
+    par_quicksort(arr, p + 1, right);
+
+    #pragma omp taskwait
+}
+
+// In main():
+#pragma omp parallel
+{
+    #pragma omp single
+    par_quicksort(arr, 0, N - 1);
+}
+\end{lstlisting}
+
+%%========================================================================
+\section{Quick Reference Card}
+%%========================================================================
+
+\subsection{Pragma Syntax Summary}
+
+\begin{lstlisting}[language=C, caption={All pragmas covered in these notes.}]
+// === Parallelisation ===
+#pragma omp parallel [clauses]
+#pragma omp parallel for [clauses]
+#pragma omp parallel sections [clauses]
+
+// === Work-sharing ===
+#pragma omp for [schedule(type[,chunk])] [nowait] [ordered] [collapse(n)]
+#pragma omp sections [nowait]
+#pragma omp section
+#pragma omp single [nowait]
+#pragma omp master
+
+// === Synchronisation ===
+#pragma omp barrier
+#pragma omp critical [(name)]
+#pragma omp atomic [read|write|update|capture]
+#pragma omp ordered
+
+// === Tasks ===
+#pragma omp task [firstprivate(list)] [shared(list)] [final(expr)] [depend]
+#pragma omp taskwait
+#pragma omp taskgroup
+
+// === Clauses (used on parallel/for) ===
+// num_threads(N)
+// shared(list)
+// private(list)
+// firstprivate(list)
+// lastprivate(list)
+// reduction(op:list)
+// default(shared|none)
+// schedule(static|dynamic|guided|runtime|auto [,chunk])
+// collapse(n)
+// nowait
+// ordered
+\end{lstlisting}
+
+\subsection{Assignment Task Mapping}
+
+\begin{center}
+\begin{tabular}{llp{5.5cm}}
+\hline
+\textbf{Task} & \textbf{Key Concepts} & \textbf{Critical Points} \\
+\hline
+1. $\pi$ computation
+    & \texttt{critical}, \texttt{reduction}
+    & \texttt{omp for} must be \emph{inside} \texttt{omp parallel};
+      declare \texttt{x} inside the loop \\
+2. Mandelbrot
+    & \texttt{parallel for}, \texttt{schedule(dynamic)}
+    & Load imbalance requires dynamic schedule;
+      \texttt{collapse(2)} optional but useful \\
+3. Bug hunt
+    & scope, barrier, stack, lock order, sections
+    & Five distinct bug classes; know each root cause \\
+4. Histogram
+    & false sharing, private histogram
+    & \texttt{hist[16]} fits in one cache line;
+      use per-thread local histogram \\
+5. Recurrence
+    & \texttt{firstprivate}, \texttt{lastprivate}
+    & Must precompute chunk start value;
+      \texttt{pow} once per thread not per iteration \\
+6. Quicksort
+    & \texttt{task}, \texttt{taskwait}, \texttt{final}
+    & Tune threshold scientifically;
+      \texttt{firstprivate} on task arguments \\
+\hline
+\end{tabular}
+\end{center}
+
+\subsection{The Ten Commandments of OpenMP}
+
+\begin{enumerate}
+    \item \textbf{Always nest \texttt{omp for} inside \texttt{omp parallel}.}
+          A lone \texttt{omp for} outside a parallel region is silently ignored
+          and runs serially.
+    \item \textbf{Use \texttt{default(none)}} and list every variable explicitly.
+          This catches scoping bugs at compile time.
+    \item \textbf{Declare loop-local variables inside the loop body} to make
+          them automatically private.
+    \item \textbf{Never write to a shared variable without synchronisation.}
+          Use \texttt{critical}, \texttt{atomic}, or \texttt{reduction}.
+    \item \textbf{Prefer \texttt{reduction} over \texttt{critical}} for
+          accumulations. It is safer, faster, and more readable.
+    \item \textbf{Use \texttt{omp\_get\_wtime()} for timing}, never
+          \texttt{clock()}.
+    \item \textbf{Use \texttt{schedule(dynamic)} when iteration costs are
+          unequal} (e.g., Mandelbrot, sparse operations).
+    \item \textbf{Avoid false sharing}: never let two threads write to
+          different elements of the same 64-byte cache line in a hot loop.
+    \item \textbf{Barriers must be reachable by all threads.} A barrier inside
+          a conditional branch taken by only some threads causes deadlock.
+    \item \textbf{Large arrays must be heap-allocated inside parallel regions},
+          not declared as local variables (stack overflow).
+\end{enumerate}
+
+\end{document}

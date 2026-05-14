@@ -1,0 +1,2208 @@
+\documentclass[11pt, a4paper]{article}
+
+% --- PREAMBLE ---
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[margin=1.5in]{geometry}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{graphicx}
+\usepackage{hyperref}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning}
+\usetikzlibrary{decorations.pathreplacing}
+\usepackage{float}
+\usepackage{mdframed}
+\usepackage{etoolbox}
+\usepackage{palatino}
+\usepackage{mathpazo}
+\usepackage{microtype}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+\usepackage{longtable}
+\usepackage{booktabs}
+
+\definecolor{codegreen}{rgb}{0,0.6,0}
+\definecolor{codegray}{rgb}{0.5,0.5,0.5}
+\definecolor{codepurple}{rgb}{0.58,0,0.82}
+\definecolor{backcolour}{rgb}{0.95,0.95,0.95}
+\definecolor{juliaBlue}{rgb}{0.15,0.23,0.67}
+\definecolor{juliaGreen}{rgb}{0.22,0.60,0.15}
+\definecolor{juliaRed}{rgb}{0.80,0.22,0.22}
+
+% --- Julia listing style ---
+\lstdefinelanguage{Julia}{
+  morekeywords={abstract,break,case,catch,const,continue,do,else,elseif,end,%
+    export,false,for,function,immutable,import,in,let,macro,module,mutable,%
+    otherwise,quote,return,struct,true,try,type,using,while,where,begin,%
+    local,global,if,nothing,missing},
+  morekeywords=[2]{Int,Int8,Int16,Int32,Int64,UInt,UInt8,UInt16,UInt32,UInt64,%
+    Float16,Float32,Float64,Bool,String,Char,Any,Nothing,Missing,Vector,Matrix,%
+    Array,Tuple,NamedTuple,Dict,Set,Pair,Symbol,Type,Ref,IO,Number,Real,%
+    Integer,AbstractFloat,AbstractArray,AbstractVector,AbstractMatrix,%
+    SparseMatrixCSC,Symmetric,Diagonal,UniformScaling},
+  morekeywords=[3]{println,print,typeof,sizeof,length,size,axes,eachindex,%
+    eltype,ndims,zeros,ones,fill,rand,randn,similar,copy,deepcopy,%
+    push!,pop!,append!,sort,sort!,sortperm,reverse,unique,findall,findfirst,%
+    sum,prod,maximum,minimum,argmax,argmin,mean,median,std,dot,norm,cross,%
+    transpose,adjoint,det,tr,inv,eigen,eigvals,eigvecs,svd,qr,lu,cholesky,%
+    diag,diagm,sparse,spzeros,dropzeros!,nnz,nonzeros,rowvals,nzrange,%
+    collect,range,LinRange,enumerate,zip,map,filter,reduce,broadcast,%
+    @show,@assert,@time,@elapsed,@btime,@info,@warn,@error,%
+    include,display,repr,string,parse,convert,promote,isa,supertype,%
+    keys,values,haskey,get,merge,union,intersect,setdiff,issubset,%
+    open,read,write,readline,readlines,close,joinpath,isfile,isdir,%
+    eigs,Metis.partition},
+  sensitive=true,
+  morecomment=[l]{\#},
+  morecomment=[n]{\#=}{=\#},
+  morestring=[b]",
+  alsoletter={!,?,.,@},
+}
+
+\lstdefinestyle{juliastyle}{
+    backgroundcolor=\color{backcolour},
+    commentstyle=\color{codegreen}\itshape,
+    keywordstyle=\color{juliaBlue}\bfseries,
+    keywordstyle=[2]\color{juliaRed},
+    keywordstyle=[3]\color{codepurple},
+    numberstyle=\tiny\color{codegray},
+    stringstyle=\color{juliaGreen},
+    basicstyle=\ttfamily\footnotesize,
+    breakatwhitespace=false,
+    breaklines=true,
+    captionpos=b,
+    keepspaces=true,
+    % numbers=left,
+    % numbersep=5pt,
+    showspaces=false,
+    showstringspaces=false,
+    showtabs=false,
+    tabsize=2,
+    language=Julia,
+    frame=single,
+    rulecolor=\color{codegray},
+    xleftmargin=1.5em,
+    framexleftmargin=1em,
+}
+
+\lstdefinestyle{mystyle}{
+    backgroundcolor=\color{backcolour},
+    commentstyle=\color{codegreen},
+    keywordstyle=\color{magenta},
+    numberstyle=\tiny\color{codegray},
+    stringstyle=\color{codepurple},
+    basicstyle=\ttfamily\footnotesize,
+    breakatwhitespace=false,
+    breaklines=true,
+    captionpos=b,
+    keepspaces=true,
+    numbers=left,
+    numbersep=5pt,
+    showspaces=false,
+    showstringspaces=false,
+    showtabs=false,
+    tabsize=2,
+    language=C,
+}
+\lstset{style=juliastyle}
+
+\AtBeginEnvironment{lstlisting}{\par\addvspace{\baselineskip}}
+
+% Make \paragraph a block heading (not run-in) to avoid collisions with listings.
+\makeatletter
+\renewcommand\paragraph{\@startsection{paragraph}{4}{\z@}%
+  {3.25ex \@plus 1ex \@minus .2ex}%
+  {0.8ex}%
+  {\normalfont\normalsize\bfseries}}
+\makeatother
+
+% Shell style
+\lstdefinestyle{shellstyle}{
+    backgroundcolor=\color{backcolour},
+    basicstyle=\ttfamily\footnotesize,
+    breaklines=true,
+    numbers=none,
+    frame=single,
+    rulecolor=\color{codegray},
+    language={},
+    keywordstyle={},
+    commentstyle={},
+    stringstyle={},
+}
+
+% Warning / note boxes
+\newmdenv[
+  linecolor=juliaRed,
+  linewidth=1.5pt,
+  topline=true,
+  bottomline=true,
+    rightline=true,
+  leftline=true,
+  innertopmargin=8pt,
+  innerbottommargin=8pt,
+  backgroundcolor=juliaRed!5
+]{warningbox}
+
+\newmdenv[
+  linecolor=juliaBlue,
+  linewidth=1.5pt,
+  topline=true,
+  bottomline=true,
+    rightline=true,
+  leftline=true,
+  innertopmargin=8pt,
+  innerbottommargin=8pt,
+  backgroundcolor=juliaBlue!5
+]{notebox}
+
+\newmdenv[
+  linecolor=juliaGreen,
+  linewidth=1.5pt,
+  topline=true,
+  bottomline=true,
+    rightline=true,
+  leftline=true,
+  innertopmargin=8pt,
+  innerbottommargin=8pt,
+  backgroundcolor=juliaGreen!5
+]{tipbox}
+
+\AtBeginEnvironment{warningbox}{\par\addvspace{0.75\baselineskip}}
+\AtBeginEnvironment{notebox}{\par\addvspace{0.75\baselineskip}}
+\AtBeginEnvironment{tipbox}{\par\addvspace{0.75\baselineskip}}
+
+\usepackage{xspace}
+
+\tolerance=2000
+\emergencystretch=3em
+\hfuzz=0.5pt
+
+\title{\textbf{Julia for HPC Graph Partitioning}\\
+\large A Complete Reference for Numerical Computing in Julia}
+\author{Professor Vectorex Gradiens}
+\date{HPC Lab --- FS 2026}
+
+\hypersetup{
+    colorlinks=true,
+    linkcolor=blue,
+    filecolor=magenta,
+    urlcolor=cyan,
+    pdftitle={Julia Reference for HPC Graph Partitioning},
+    pdfpagemode=FullScreen,
+}
+
+\begin{document}
+\maketitle
+\tableofcontents
+\newpage
+
+%% ====================================================================
+%% CHAPTER 1: JULIA ORIENTATION
+%% ====================================================================
+\section{Julia Orientation for Complete Beginners}
+
+\subsection{What Julia Is and Why It Matters in HPC}
+
+Julia is a high-level, high-performance programming language designed for numerical and scientific computing. Its key promise is solving the \emph{two-language problem}: you write code that reads like Python or MATLAB, yet runs at speeds comparable to C or Fortran. Julia achieves this through just-in-time (JIT) compilation via LLVM: every function is compiled to native machine code the first time it is called with a particular set of argument types.
+
+\paragraph{How Julia differs from MATLAB, Python, and C/C++.}
+\begin{itemize}
+\item \textbf{Versus MATLAB:} Julia is free and open-source. Arrays are column-major (like MATLAB), indexing is 1-based (like MATLAB), but Julia has a real type system, multiple dispatch, and compiles to native code. Julia does not require a license server.
+\item \textbf{Versus Python:} Julia is fast without needing C extensions. NumPy-like operations are built into the language. There is no Global Interpreter Lock. However, Julia has noticeable startup/compilation latency (``time to first plot'').
+\item \textbf{Versus C/C++:} Julia is interactive and dynamically typed at the surface, with optional type annotations. You do not manually manage memory. The cost is less predictable compilation time and a larger runtime.
+\end{itemize}
+
+\subsection{The Julia REPL}
+
+The REPL (Read-Eval-Print Loop) is your primary interactive environment. Start it by running \texttt{julia} in a terminal.
+
+\begin{lstlisting}[style=shellstyle]
+$ julia
+julia> 2 + 3
+5
+julia> x = 42
+42
+\end{lstlisting}
+
+The REPL has special modes entered by pressing a key at the empty prompt:
+\begin{itemize}
+\item \texttt{?} enters \textbf{help mode}. Type any function name to see its documentation.
+\item \texttt{]} enters \textbf{package mode} (Pkg). Here you manage packages.
+\item \texttt{;} enters \textbf{shell mode}. You can run system commands.
+\item Press \texttt{Backspace} at an empty special-mode prompt to return to normal mode.
+\end{itemize}
+
+\begin{lstlisting}[style=shellstyle]
+julia> ?
+help?> sum
+  sum(A; dims)
+  ...
+
+julia> ]
+(@v1.10) pkg> status
+...
+
+julia> ;
+shell> ls
+Project.toml  Manifest.toml  main.jl ...
+\end{lstlisting}
+
+\subsection{Running Scripts}
+
+There are two main ways to run a Julia script:
+
+\paragraph{From within the REPL:}
+\begin{lstlisting}
+julia> include("main.jl")
+\end{lstlisting}
+This executes \texttt{main.jl} in the current REPL session, preserving all variables and loaded packages.
+
+\paragraph{From the command line:}
+\begin{lstlisting}[style=shellstyle]
+$ julia --project=. main.jl
+\end{lstlisting}
+The flag \texttt{--project=.} tells Julia to activate the project environment in the current directory (using its \texttt{Project.toml}).
+
+\begin{warningbox}
+\textbf{Warning:} If you run \texttt{julia main.jl} \emph{without} \texttt{--project=.}, Julia uses the default global environment. Your project's packages may not be available, producing \texttt{LoadError}s.
+\end{warningbox}
+
+\subsection{Project Environments: Project.toml and Manifest.toml}
+
+Julia's package manager uses \emph{environments} to manage dependencies reproducibly.
+
+\begin{itemize}
+\item \textbf{Project.toml} lists the packages your project directly depends on, along with version constraints. Think of it as a high-level dependency declaration.
+\item \textbf{Manifest.toml} records the exact resolved versions of every package (including transitive dependencies). This ensures reproducibility.
+\end{itemize}
+
+To activate and set up a project:
+\begin{lstlisting}[style=shellstyle]
+julia> ]
+(@v1.10) pkg> activate .
+  Activating project at `~/graph_part`
+(graph_part) pkg> instantiate
+  ...installing packages...
+\end{lstlisting}
+
+\texttt{activate .} tells Julia: ``use the \texttt{Project.toml} in the current directory.'' \texttt{instantiate} downloads and precompiles all recorded dependencies from the \texttt{Manifest.toml}.
+
+\begin{notebox}
+\textbf{Note:} You should \emph{not} edit \texttt{Manifest.toml} by hand. It is auto-generated. You \emph{can} read \texttt{Project.toml} to see which packages are available.
+\end{notebox}
+
+\subsection{Loading Packages}
+
+Once the environment is active:
+\begin{lstlisting}
+using LinearAlgebra          # brings all exported names into scope
+using SparseArrays: sparse, spzeros  # imports only specific names
+import Arpack                # requires qualified access: Arpack.eigs(...)
+\end{lstlisting}
+
+The difference: \texttt{using Foo} exports public names directly; \texttt{import Foo} requires \texttt{Foo.bar()} syntax. For most project work, \texttt{using} is standard.
+
+\subsection{Inspecting Variables and Types}
+
+Julia provides several tools for inspecting state:
+\begin{lstlisting}
+x = [1.0, 2.0, 3.0]
+typeof(x)       # Vector{Float64} (alias for Array{Float64, 1})
+eltype(x)       # Float64
+length(x)       # 3
+size(x)         # (3,)
+ndims(x)        # 1
+sizeof(x)       # 24 (bytes: 3 * 8)
+@show x         # prints "x = [1.0, 2.0, 3.0]" and returns x
+\end{lstlisting}
+
+For matrices:
+\begin{lstlisting}
+A = rand(3, 4)
+size(A)         # (3, 4)
+size(A, 1)      # 3  (number of rows)
+size(A, 2)      # 4  (number of columns)
+axes(A)         # (Base.OneTo(3), Base.OneTo(4))
+\end{lstlisting}
+
+\subsection{Files, Modules, and Scripts}
+
+A Julia \texttt{.jl} file is simply a script: when you \texttt{include("file.jl")}, Julia executes it line by line. A \textbf{module} wraps code in a namespace:
+\begin{lstlisting}
+module MyHelpers
+export my_function
+my_function(x) = x^2
+end
+\end{lstlisting}
+
+For this project you will work with plain scripts (no modules), structured across files that call each other via \texttt{include}. A typical pattern in the provided skeleton:
+\begin{lstlisting}
+# main.jl
+include("part_coordinate.jl")
+include("part_inertial.jl")
+include("part_spectral.jl")
+include("recursive_bisection.jl")
+# ... then call functions defined in those files
+\end{lstlisting}
+
+%% ====================================================================
+%% CHAPTER 2: BASIC JULIA SYNTAX
+%% ====================================================================
+\section{Basic Julia Syntax}
+
+\subsection{Literals, Variables, and Assignment}
+
+Variables are assigned with \texttt{=}. No declaration keyword is needed. Julia is dynamically typed, but the compiler infers types internally.
+\begin{lstlisting}
+x = 42          # Int64
+y = 3.14        # Float64
+z = true        # Bool
+name = "Julia"  # String
+c = 'A'         # Char (single quotes)
+\end{lstlisting}
+
+Variable names can include Unicode: \texttt{$\alpha$} is a valid variable (\texttt{$\backslash$alpha} + Tab in the REPL). This is useful for mathematical code but use it sparingly for readability.
+
+\subsection{Numeric Types}
+
+The default integer type is \texttt{Int64} (on 64-bit systems). The default floating-point type is \texttt{Float64}. \texttt{Bool} is a subtype of \texttt{Integer} (\texttt{true} is \texttt{1}, \texttt{false} is \texttt{0}).
+
+\begin{lstlisting}
+typeof(1)       # Int64
+typeof(1.0)     # Float64
+typeof(true)    # Bool
+typeof(1.0f0)   # Float32 (f0 suffix)
+\end{lstlisting}
+
+\paragraph{Integer overflow.} Julia integers wrap on overflow without warning:
+\begin{lstlisting}
+x = typemax(Int64)   # 9223372036854775807
+x + 1                # -9223372036854775808  (silent overflow!)
+\end{lstlisting}
+For this project, graph sizes are far from overflow, but it is good to know.
+
+\subsection{Strings and Characters}
+
+Strings use double quotes; characters use single quotes. They are different types.
+\begin{lstlisting}
+s = "hello"
+c = 'h'
+s[1]            # 'h' (Char, not String)
+length(s)       # 5
+s * " world"    # "hello world" (string concatenation uses *)
+"x = $x"        # string interpolation
+"sum = $(1+2)"  # expression interpolation
+\end{lstlisting}
+
+\subsection{Comments}
+\begin{lstlisting}
+# This is a single-line comment
+#= This is a
+   multi-line comment =#
+\end{lstlisting}
+
+\subsection{Arithmetic and Comparison Operators}
+
+\begin{center}
+\begin{tabular}{ll|ll}
+\toprule
+\textbf{Arithmetic} & \textbf{Meaning} & \textbf{Comparison} & \textbf{Meaning} \\
+\midrule
+\texttt{+, -, *, /} & standard ops & \texttt{==, !=} & equality \\
+\texttt{\^{}} & power & \texttt{<, >, <=, >=} & ordering \\
+\texttt{\%} & remainder & \texttt{===} & identical (object id) \\
+\texttt{div(a,b)} & integer division & \texttt{$\approx$} or \texttt{isapprox} & approximate equality \\
+\texttt{$\div$} & same as \texttt{div} & & \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Logical operators: \texttt{\&\&} (short-circuit and), \texttt{||} (short-circuit or), \texttt{!} (not).
+Bitwise operators exist but are rarely needed in this project.
+
+\begin{warningbox}
+\textbf{Warning:} Never compare floating-point numbers with \texttt{==}. Use \texttt{isapprox(a, b)} or \texttt{a $\approx$ b} (typed \texttt{$\backslash$approx} + Tab).
+\begin{lstlisting}
+0.1 + 0.2 == 0.3    # false!
+isapprox(0.1 + 0.2, 0.3, atol=1e-14)  # true
+\end{lstlisting}
+\end{warningbox}
+
+\subsection{Control Flow}
+
+\paragraph{Conditionals:}
+\begin{lstlisting}
+if x > 0
+    println("positive")
+elseif x == 0
+    println("zero")
+else
+    println("negative")
+end
+\end{lstlisting}
+
+Ternary operator: \texttt{x > 0 ? "pos" : "non-pos"}
+
+\paragraph{For loops:}
+\begin{lstlisting}
+for i in 1:5
+    println(i)
+end
+
+for i in eachindex(v)   # iterate over valid indices of v
+    v[i] *= 2
+end
+
+for (i, val) in enumerate(v)   # index and value
+    println("v[$i] = $val")
+end
+\end{lstlisting}
+
+\paragraph{While loops:}
+\begin{lstlisting}
+k = 1
+while k <= 10
+    k *= 2
+end
+\end{lstlisting}
+
+\texttt{break} exits the innermost loop; \texttt{continue} skips to the next iteration.
+
+\subsection{One-Based Indexing}
+
+Julia arrays are 1-indexed. The first element of a vector \texttt{v} is \texttt{v[1]}, not \texttt{v[0]}.
+\begin{lstlisting}
+v = [10, 20, 30]
+v[1]     # 10
+v[end]   # 30
+v[end-1] # 20
+\end{lstlisting}
+
+\begin{warningbox}
+\textbf{Common mistake:} If you come from Python or C, you will write \texttt{v[0]} at some point. Julia will throw a \texttt{BoundsError}. Similarly, a loop \texttt{for i in 0:n-1} should be \texttt{for i in 1:n}.
+\end{warningbox}
+
+\subsection{Ranges}
+
+Ranges are lazy, memory-efficient sequences:
+\begin{lstlisting}
+1:5             # 1, 2, 3, 4, 5
+1:2:9           # 1, 3, 5, 7, 9  (start:step:stop)
+0.0:0.1:1.0    # 0.0, 0.1, ..., 1.0 (may have float issues)
+range(0, 1, length=11)  # safer: exactly 11 equally spaced points
+\end{lstlisting}
+
+Useful iteration patterns:
+\begin{lstlisting}
+eachindex(A)       # 1:length(A) for standard arrays
+axes(A, 1)         # range of valid row indices
+axes(A, 2)         # range of valid column indices
+\end{lstlisting}
+
+\subsection{Tuples and Named Tuples}
+
+Tuples are immutable, fixed-size containers:
+\begin{lstlisting}
+t = (1, 2.0, "three")
+t[1]    # 1
+# t[1] = 5  # ERROR: tuples are immutable
+
+# Named tuples
+nt = (x=1.0, y=2.0)
+nt.x    # 1.0
+nt[:y]  # 2.0
+\end{lstlisting}
+
+Functions returning multiple values actually return tuples:
+\begin{lstlisting}
+function minmax_val(v)
+    return minimum(v), maximum(v)
+end
+lo, hi = minmax_val([3,1,4,1,5])  # destructuring
+\end{lstlisting}
+
+\subsection{Arrays and Vectors}
+
+A \texttt{Vector} is a 1D array. A \texttt{Matrix} is a 2D array.
+\begin{lstlisting}
+v = [1, 2, 3]           # Vector{Int64}, column vector
+v = [1.0, 2.0, 3.0]    # Vector{Float64}
+v = Float64[1, 2, 3]    # explicit element type
+
+# Constructors
+zeros(5)                 # 5-element zero vector
+ones(3)                  # [1.0, 1.0, 1.0]
+fill(7, 4)               # [7, 7, 7, 7]
+rand(6)                  # 6 uniform random in [0,1)
+randn(6)                 # 6 standard normal
+similar(v)               # uninitialized, same shape/type as v
+Vector{Int}(undef, 10)   # uninitialized Int vector of length 10
+\end{lstlisting}
+
+\subsection{Matrices}
+
+\begin{lstlisting}
+A = [1 2 3; 4 5 6]      # 2x3 matrix (semicolons separate rows)
+A = zeros(3, 4)          # 3x4 zero matrix
+A = rand(3, 3)           # 3x3 random matrix
+I                        # UniformScaling: identity of any size
+\end{lstlisting}
+
+Access:
+\begin{lstlisting}
+A[i, j]                  # element at row i, column j
+A[i, :]                  # row i (returns a vector)
+A[:, j]                  # column j (returns a vector)
+A[1:2, 2:3]             # submatrix
+\end{lstlisting}
+
+\begin{warningbox}
+\textbf{Column-major storage:} Julia stores matrices column by column in memory (like Fortran, unlike C). Iterating over columns in the inner loop is much faster than iterating over rows.
+\begin{lstlisting}
+# Fast (column-major access):
+for j in axes(A, 2), i in axes(A, 1)
+    A[i, j] += 1
+end
+# Slow (row-major access pattern):
+for i in axes(A, 1), j in axes(A, 2)
+    A[i, j] += 1
+end
+\end{lstlisting}
+\end{warningbox}
+
+\subsection{Array Comprehensions}
+
+\begin{lstlisting}
+squares = [i^2 for i in 1:5]        # [1, 4, 9, 16, 25]
+evens   = [i for i in 1:20 if iseven(i)]
+mat     = [i + j for i in 1:3, j in 1:4]  # 3x4 matrix
+\end{lstlisting}
+
+\subsection{Broadcasting with Dot Syntax}
+
+The dot (\texttt{.}) applies a function or operator element-wise. This is one of Julia's most powerful features.
+\begin{lstlisting}
+v = [1.0, 2.0, 3.0]
+sin.(v)              # [sin(1), sin(2), sin(3)]
+v .^ 2               # [1.0, 4.0, 9.0]
+v .+ 10              # [11.0, 12.0, 13.0]
+v .> 1.5             # [false, true, true]  (BitVector)
+\end{lstlisting}
+
+You can broadcast assignment with \texttt{.=}:
+\begin{lstlisting}
+w = similar(v)
+w .= v .+ 1         # fills w in-place; no temporary allocated
+\end{lstlisting}
+
+The macro \texttt{@.} dots everything in an expression:
+\begin{lstlisting}
+@. w = sin(v) + cos(v)   # equivalent to w .= sin.(v) .+ cos.(v)
+\end{lstlisting}
+
+\begin{notebox}
+\textbf{Key insight:} In Julia, \texttt{f.(x)} is not a special syntax for arrays. It is the general mechanism for applying any function element-wise to any container. You will use this constantly for coordinate-wise operations on vertex arrays.
+\end{notebox}
+
+\subsection{Slicing and Views}
+
+Slicing creates a \emph{copy}:
+\begin{lstlisting}
+v = [10, 20, 30, 40, 50]
+w = v[2:4]       # w = [20, 30, 40], a NEW array
+w[1] = 999       # v is unchanged
+\end{lstlisting}
+
+Use \texttt{@view} or \texttt{view()} to avoid copying:
+\begin{lstlisting}
+w = @view v[2:4]  # w is a VIEW into v's memory
+w[1] = 999        # now v[2] == 999
+\end{lstlisting}
+
+Views are essential for performance when working with subsets of coordinate arrays or adjacency matrix rows, as they avoid memory allocation.
+
+\subsection{Mutability, Aliasing, and Copy}
+
+\paragraph{Assignment is aliasing, not copying.}
+\begin{lstlisting}
+a = [1, 2, 3]
+b = a            # b and a point to the SAME array
+b[1] = 99        # a[1] is now 99 too!
+\end{lstlisting}
+
+To make an independent copy:
+\begin{lstlisting}
+b = copy(a)      # shallow copy: new array, same elements
+b = deepcopy(a)  # recursive deep copy (rarely needed here)
+\end{lstlisting}
+
+\begin{warningbox}
+\textbf{Aliasing bug:} A common source of bugs in recursive algorithms is passing an array to a subroutine that modifies it. If you did not copy, the caller sees the modification. Always be deliberate about whether you want to share or copy data.
+\end{warningbox}
+
+\subsection{Nothing, Missing, NaN, Inf}
+
+\begin{lstlisting}
+nothing     # the singleton of type Nothing (like None in Python)
+missing     # the singleton of type Missing (propagates)
+NaN         # IEEE 754 Not a Number (Float64)
+Inf         # positive infinity (Float64)
+-Inf        # negative infinity
+
+isnothing(nothing)   # true
+ismissing(missing)   # true
+isnan(NaN)           # true
+isinf(Inf)           # true
+
+NaN == NaN           # false!  (IEEE standard)
+isnan(0.0 / 0.0)    # true
+\end{lstlisting}
+
+%% ====================================================================
+%% CHAPTER 3: FUNCTIONS AND PROGRAM STRUCTURE
+%% ====================================================================
+\section{Functions and Program Structure}
+
+\subsection{Defining Functions}
+
+\paragraph{Standard form:}
+\begin{lstlisting}
+function edge_cut(A, partition)
+    cut = 0
+    n = size(A, 1)
+    for j in 1:n, i in 1:n
+        if A[i,j] != 0 && partition[i] != partition[j]
+            cut += 1
+        end
+    end
+    return div(cut, 2)   # each edge counted twice
+end
+\end{lstlisting}
+
+\paragraph{Short form (one-liners):}
+\begin{lstlisting}
+f(x) = x^2 + 1
+g(x, y) = x + y
+\end{lstlisting}
+
+\paragraph{Anonymous functions (lambdas):}
+\begin{lstlisting}
+h = x -> x^2
+map(x -> 2x, [1,2,3])   # [2, 4, 6]
+\end{lstlisting}
+
+\subsection{Return Values}
+
+Functions return the value of the last expression, or you can use \texttt{return} explicitly:
+\begin{lstlisting}
+function safe_div(a, b)
+    if b == 0
+        return Inf   # early return
+    end
+    a / b            # implicit return of last expression
+end
+\end{lstlisting}
+
+\paragraph{Multiple return values:} Return a tuple.
+\begin{lstlisting}
+function stats(v)
+    return mean(v), std(v)
+end
+m, s = stats(data)
+\end{lstlisting}
+
+\subsection{Multiple Dispatch}
+
+Julia selects which method to call based on the types of \emph{all} arguments. This is Julia's central design paradigm.
+\begin{lstlisting}
+greet(x) = "Hello, $x"
+greet(x::Int) = "Hello, integer $x"
+greet(x::Float64) = "Hello, float $x"
+
+greet("world")  # "Hello, world"
+greet(42)       # "Hello, integer 42"
+greet(3.14)     # "Hello, float 3.14"
+\end{lstlisting}
+
+For this project, you rarely need to define methods for multiple types. However, you benefit from understanding that operations like \texttt{*} dispatch differently for dense and sparse matrices.
+
+\subsection{Type Annotations}
+
+Type annotations are \textbf{optional}. Use them when they help readability or catch bugs, not for performance (the compiler infers types regardless).
+\begin{lstlisting}
+# Fine: no annotations
+function my_func(A, coords, n)
+    ...
+end
+
+# Also fine: annotations for documentation
+function my_func(A::SparseMatrixCSC, coords::Matrix{Float64},
+                 n::Int)
+    ...
+end
+\end{lstlisting}
+
+\begin{tipbox}
+\textbf{Tip:} Over-annotating types can make code less reusable. In this project, focus on getting correct results first; add type annotations only where they prevent bugs or clarify intent.
+\end{tipbox}
+
+\subsection{Positional and Keyword Arguments}
+
+\begin{lstlisting}
+# Positional arguments (before the semicolon)
+# Keyword arguments (after the semicolon)
+function bisect(A, coords; method=:coordinate, verbose=false)
+    if verbose
+        println("Using method: $method")
+    end
+    # ...
+end
+
+# Call:
+bisect(A, coords)                     # defaults
+bisect(A, coords; method=:inertial)   # override keyword
+bisect(A, coords; verbose=true)       # override another
+\end{lstlisting}
+
+\subsection{Mutating Functions and the ! Convention}
+
+By convention, functions that modify their arguments in-place end with \texttt{!}:
+\begin{lstlisting}
+sort(v)    # returns a new sorted array; v unchanged
+sort!(v)   # sorts v in-place; returns v
+
+push!(v, 4)    # appends 4 to v in-place
+append!(v, w)  # appends all elements of w to v
+\end{lstlisting}
+
+\begin{notebox}
+\textbf{Convention only:} The \texttt{!} is a naming convention, not a language-enforced mechanism. Julia does not prevent a function without \texttt{!} from mutating its arguments. It is your responsibility to respect the convention.
+\end{notebox}
+
+\subsection{Scope Rules}
+
+\paragraph{Function scope:} Variables assigned inside a function are local by default.
+\begin{lstlisting}
+x = 10
+function foo()
+    x = 20   # local x; does not affect the outer x
+    return x
+end
+foo()   # returns 20
+x       # still 10
+\end{lstlisting}
+
+\paragraph{For/while loops in the REPL:} Loops at the top level (REPL or scripts) have different scoping rules in Julia $\geq$ 1.5. Inside a function, loops share the enclosing function's local scope. At the top level in a script, a new local scope is created.
+
+\begin{warningbox}
+\textbf{The global variable trap:} If you write a loop at the top level of a script that reads/writes a variable defined outside the loop, you may get an \texttt{UndefVarError}. Wrap your code in a function to avoid this.
+\begin{lstlisting}
+# BAD: in a script at top level
+total = 0
+for i in 1:10
+    total += i   # may fail or be slow
+end
+
+# GOOD: wrap in a function
+function compute_total()
+    total = 0
+    for i in 1:10
+        total += i
+    end
+    return total
+end
+\end{lstlisting}
+\end{warningbox}
+
+\subsection{Structuring Project Code Across Files}
+
+The provided project uses \texttt{include()} to compose files. A typical pattern:
+\begin{lstlisting}
+# main.jl
+using MAT, SparseArrays, LinearAlgebra, Arpack, Metis
+using CairoMakie
+
+include("part_coordinate.jl")  # defines part_coordinate(...)
+include("part_inertial.jl")    # defines part_inertial(...)
+include("part_spectral.jl")    # defines part_spectral(...)
+include("recursive_bisection.jl")  # defines rec_bisection(...)
+
+# ... then call those functions with data
+\end{lstlisting}
+
+\paragraph{How to read skeleton code safely:}
+\begin{enumerate}
+\item Read \texttt{main.jl} first. It shows you the data flow: what gets loaded, what functions are called, and what outputs are produced.
+\item For each skeleton file, identify: (a) the function signature, (b) the expected inputs (types, shapes), (c) the expected output (what the caller uses).
+\item Look at the working \texttt{part\_coordinate.jl} as a template. It shows the exact calling convention and return format.
+\item Only then attempt to implement the missing functions.
+\end{enumerate}
+
+\paragraph{Tracing data flow:} Use \texttt{@show} liberally to inspect intermediate values:
+\begin{lstlisting}
+function my_bisection(A, coords)
+    n = size(A, 1)
+    @show n typeof(A) size(coords)
+    # ... your implementation ...
+end
+\end{lstlisting}
+
+%% ====================================================================
+%% CHAPTER 4: TYPES AND DATA STRUCTURES FOR GRAPH PARTITIONING
+%% ====================================================================
+\section{Types and Data Structures Relevant to Graph Partitioning}
+
+\subsection{Vectors of Integers}
+
+Partition labels are naturally stored as integer vectors:
+\begin{lstlisting}
+partition = zeros(Int, n)   # n vertices, all labeled 0
+partition = ones(Int, n)    # all labeled 1
+partition = Vector{Int}(undef, n)  # uninitialized
+\end{lstlisting}
+
+Convention: partition labels are usually $0, 1, \ldots, p-1$ or $1, 2, \ldots, p$. The project uses 0-based labels: group~0 and group~1 for bisection.
+
+\subsection{Vectors of Booleans and BitVectors}
+
+Boolean operations on arrays produce \texttt{BitVector}s:
+\begin{lstlisting}
+v = [3.1, 1.2, 4.5, 2.0]
+mask = v .> 2.5   # BitVector: [true, false, true, false]
+findall(mask)      # [1, 3] -- indices where true
+v[mask]            # [3.1, 4.5] -- elements where true
+\end{lstlisting}
+
+This pattern is central to partition construction: threshold a vector of values, get indices for each side.
+
+\subsection{Sets and Dictionaries}
+
+\begin{lstlisting}
+s = Set([1, 2, 3])
+4 in s             # false
+push!(s, 4)
+union(s, Set([5,6]))
+intersect(s, Set([2,3,7]))
+
+d = Dict("a" => 1, "b" => 2)
+d["a"]             # 1
+haskey(d, "c")     # false
+keys(d)            # collection of keys
+\end{lstlisting}
+
+You will rarely need dictionaries for graph partitioning, but sets can be useful for vertex subsets in recursive bisection.
+
+\subsection{Coordinate Arrays}
+
+Vertex coordinates can be stored as:
+\begin{itemize}
+\item An $n \times 2$ matrix: row $i$ is $(x_i, y_i)$. Access: \texttt{coords[i, 1]} for $x_i$, \texttt{coords[i, 2]} for $y_i$.
+\item Two separate vectors \texttt{x} and \texttt{y} of length $n$.
+\end{itemize}
+
+The project's skeleton code typically passes coordinates as an $n \times 2$ matrix. To extract the $x$-coordinates:
+\begin{lstlisting}
+xy = coords            # n x 2 matrix
+x = xy[:, 1]           # all x-coordinates (copy)
+y = xy[:, 2]           # all y-coordinates (copy)
+x = @view xy[:, 1]     # view (no copy)
+\end{lstlisting}
+
+\subsection{Adjacency Matrices}
+
+The adjacency matrix $A$ of an undirected graph with $n$ vertices is $n \times n$, symmetric, with $a_{ij} = 1$ if there is an edge between vertices $i$ and $j$, and $0$ otherwise. The diagonal is zero (no self-loops).
+
+In the project, $A$ is stored as a \emph{sparse} matrix (\texttt{SparseMatrixCSC}).
+
+\begin{lstlisting}
+using SparseArrays
+# A small example (not from the project):
+A = sparse([1,1,2,2,3,3], [2,3,1,3,1,2], [1,1,1,1,1,1], 3, 3)
+# adjacency for a triangle graph: 1--2, 2--3, 1--3
+\end{lstlisting}
+
+\subsection{Partition Representations}
+
+There are two common representations:
+
+\paragraph{Label vector:} A vector $p$ of length $n$ where $p[i] \in \{0, 1, \ldots, k-1\}$ is the partition label of vertex $i$.
+\begin{lstlisting}
+partition = [0, 0, 1, 1, 0]  # 5 vertices, 2 groups
+\end{lstlisting}
+
+\paragraph{Index sets:} Two (or more) vectors listing the vertex indices in each part.
+\begin{lstlisting}
+group0 = findall(partition .== 0)  # [1, 2, 5]
+group1 = findall(partition .== 1)  # [3, 4]
+\end{lstlisting}
+
+\paragraph{Converting between them:}
+\begin{lstlisting}
+# From index sets to label vector:
+partition = zeros(Int, n)
+partition[group1] .= 1
+
+# From label vector to index sets:
+group0 = findall(partition .== 0)
+group1 = findall(partition .== 1)
+\end{lstlisting}
+
+\begin{tipbox}
+\textbf{Choose the representation that makes your current operation simplest.} For computing edge cuts, a label vector is most convenient (direct index lookup). For extracting subgraphs in recursive bisection, index sets are more natural.
+\end{tipbox}
+
+%% ====================================================================
+%% CHAPTER 5: LINEAR ALGEBRA IN JULIA
+%% ====================================================================
+\section{Linear Algebra in Julia}
+
+\subsection{The LinearAlgebra Standard Library}
+
+\begin{lstlisting}
+using LinearAlgebra
+\end{lstlisting}
+
+This provides: \texttt{dot}, \texttt{norm}, \texttt{tr}, \texttt{det}, \texttt{eigen}, \texttt{eigvals}, \texttt{svd}, \texttt{qr}, \texttt{lu}, \texttt{cholesky}, \texttt{Diagonal}, \texttt{Symmetric}, \texttt{I} (identity), and many more.
+
+\subsection{Vectors and Matrix Operations}
+
+\begin{lstlisting}
+u = [1.0, 2.0, 3.0]
+v = [4.0, 5.0, 6.0]
+
+dot(u, v)        # 32.0 (inner product)
+u' * v           # 32.0 (same, via adjoint)
+norm(u)          # sqrt(14) (Euclidean norm)
+norm(u, 1)       # 6.0 (1-norm)
+norm(u, Inf)     # 3.0 (infinity norm)
+
+sum(u)           # 6.0
+maximum(u)       # 3.0
+\end{lstlisting}
+
+For \texttt{mean}, you need:
+\begin{lstlisting}
+using Statistics
+mean(u)          # 2.0
+median(u)        # 2.0
+\end{lstlisting}
+
+\subsection{Matrix-Vector Products}
+
+\begin{lstlisting}
+A = [1 2; 3 4]
+x = [1.0, 1.0]
+A * x            # [3.0, 7.0]
+A' * x           # [4.0, 6.0] (transpose times x)
+\end{lstlisting}
+
+\subsection{Transpose and Adjoint}
+
+\begin{lstlisting}
+A = [1.0 2.0; 3.0 4.0]
+A'               # adjoint (conjugate transpose; for reals = transpose)
+transpose(A)     # non-conjugating transpose
+
+# For real matrices, A' and transpose(A) are the same.
+# Both return lazy wrappers (no copy). Materialize with:
+collect(A')      # or Matrix(A')
+\end{lstlisting}
+
+\subsection{Diagonal and Symmetric Matrices}
+
+\begin{lstlisting}
+d = [1.0, 2.0, 3.0]
+D = Diagonal(d)          # 3x3 diagonal matrix
+D * x                    # efficient diagonal-vector product
+
+A = [1 2; 2 3]
+S = Symmetric(A)         # wraps A; guarantees symmetry
+eigen(S)                 # uses efficient symmetric eigendecomposition
+\end{lstlisting}
+
+\subsection{Eigenvalues and Eigenvectors}
+
+\begin{lstlisting}
+A = [4.0 1.0; 1.0 3.0]
+F = eigen(A)
+F.values     # [2.382..., 4.618...]  sorted ascending
+F.vectors    # columns are eigenvectors
+
+# Extract the eigenvector for the smallest eigenvalue:
+v_min = F.vectors[:, 1]
+
+# Only eigenvalues:
+eigvals(A)   # [2.382..., 4.618...]
+\end{lstlisting}
+
+\begin{warningbox}
+\textbf{Sorting convention:} \texttt{eigen()} for \texttt{Symmetric} matrices returns eigenvalues sorted in \emph{ascending} order. For general matrices, eigenvalues are \emph{not} sorted.
+\end{warningbox}
+
+\paragraph{Sorting eigenvectors manually:}
+\begin{lstlisting}
+F = eigen(A)
+perm = sortperm(F.values)   # permutation for ascending order
+sorted_vals = F.values[perm]
+sorted_vecs = F.vectors[:, perm]
+\end{lstlisting}
+
+\subsection{Sparse Matrices with SparseArrays}
+
+\begin{lstlisting}
+using SparseArrays
+\end{lstlisting}
+
+\paragraph{Construction from triplets (COO format):}
+\begin{lstlisting}
+rows = [1, 1, 2, 2, 3, 3]
+cols = [2, 3, 1, 3, 1, 2]
+vals = [1, 1, 1, 1, 1, 1]
+A = sparse(rows, cols, vals, 3, 3)
+# Duplicate entries are summed by default
+\end{lstlisting}
+
+\paragraph{Key functions:}
+\begin{lstlisting}
+nnz(A)              # number of stored nonzeros
+nonzeros(A)         # vector of nonzero values
+rowvals(A)          # row indices of nonzeros (for CSC iteration)
+nzrange(A, j)       # range of indices in column j
+size(A)             # (m, n)
+dropzeros!(A)       # remove stored zeros
+sparse(I, n, n)     # sparse identity (but use I directly)
+spzeros(n, n)       # empty sparse matrix
+\end{lstlisting}
+
+\paragraph{Iterating over nonzeros of a sparse matrix:}
+\begin{lstlisting}
+# Column-wise iteration (fast for CSC):
+for j in 1:size(A, 2)
+    for idx in nzrange(A, j)
+        i = rowvals(A)[idx]
+        v = nonzeros(A)[idx]
+        # A[i, j] == v
+    end
+end
+\end{lstlisting}
+
+This pattern is essential for computing edge cuts efficiently on large sparse graphs.
+
+\subsection{The Graph Laplacian}
+
+Given adjacency matrix $A$, the degree matrix $D = \mathrm{diag}(d_1, \ldots, d_n)$ where $d_i = \sum_j a_{ij}$, and the Laplacian $L = D - A$.
+
+\begin{lstlisting}
+# Computing degrees from a sparse adjacency matrix
+d = vec(sum(A, dims=2))    # sum each row
+# or equivalently for symmetric A:
+d = vec(sum(A, dims=1))    # sum each column
+
+# Construct the Laplacian
+D = Diagonal(d)
+L = D - A                  # remains sparse if A is sparse!
+\end{lstlisting}
+
+\begin{notebox}
+\textbf{Key property:} If $A$ is a \texttt{SparseMatrixCSC}, then \texttt{D - A} is also sparse. Julia's arithmetic preserves sparsity. The Laplacian has the same sparsity pattern as $A$ (plus the diagonal).
+\end{notebox}
+
+\paragraph{Why sparse matters:} For a mesh with $n = 10{,}000$ vertices and average degree~6, the adjacency matrix has about $60{,}000$ nonzeros out of $10^8$ possible entries. Dense storage wastes $>99.9\%$ of space. The dense eigendecomposition is $O(n^3)$; an iterative sparse eigensolver (Arpack) finds just the few smallest eigenvalues in $O(n \cdot \mathrm{nnz})$ time.
+
+%% ====================================================================
+%% CHAPTER 6: GRAPH CONCEPTS NEEDED FOR THE PROJECT
+%% ====================================================================
+\section{Graph Concepts Needed for the Project}
+
+\subsection{Undirected Graphs}
+
+An undirected graph $\mathcal{G} = (V, E)$ consists of vertices $V = \{v_1, \ldots, v_n\}$ and edges $E \subseteq \binom{V}{2}$. Edge $e_{ij}$ connects $v_i$ and $v_j$ without direction, so $e_{ij} = e_{ji}$.
+
+\subsection{Adjacency Matrix, Degree, and Laplacian}
+
+For $\mathcal{G} = (V, E)$:
+\begin{align}
+A &= (a_{ij}), \quad a_{ij} = \begin{cases} 1 & \text{if } e_{ij} \in E, \\ 0 & \text{otherwise}, \end{cases} \\
+\deg(v_i) &= \sum_{j=1}^n a_{ij}, \\
+D &= \mathrm{diag}(\deg(v_1), \ldots, \deg(v_n)), \\
+L &= D - A.
+\end{align}
+
+For an undirected graph, $A$ is symmetric, $L$ is symmetric positive semidefinite, and $L \mathbf{1} = \mathbf{0}$.
+
+\subsection{Edge Cut}
+
+Given a partition of $V$ into $V_1$ and $V_2$ (with $V_1 \cup V_2 = V$, $V_1 \cap V_2 = \emptyset$):
+\begin{equation}
+\mathrm{cut}(V_1, V_2) = |\{e_{ij} \in E : v_i \in V_1 \text{ and } v_j \in V_2\}|.
+\end{equation}
+
+\paragraph{Computing edge cut from a label vector:}
+Given \texttt{partition[i] $\in \{0, 1\}$} and adjacency matrix $A$:
+\begin{lstlisting}
+# Method 1: iterate over nonzeros
+function compute_cut(A, partition)
+    cut = 0
+    n = size(A, 1)
+    for j in 1:n
+        for idx in nzrange(A, j)
+            i = rowvals(A)[idx]
+            if partition[i] != partition[j]
+                cut += 1
+            end
+        end
+    end
+    return div(cut, 2)  # each edge counted twice in symmetric A
+end
+\end{lstlisting}
+
+\begin{warningbox}
+\textbf{Double-counting:} In a symmetric adjacency matrix, each undirected edge $e_{ij}$ appears as both $a_{ij}$ and $a_{ji}$. You must divide by 2, or iterate only over the upper (or lower) triangle.
+\end{warningbox}
+
+\paragraph{Alternative: matrix-based formula.} Let $\mathbf{x} \in \{-1, +1\}^n$ encode the partition ($x_i = -1$ if $v_i \in V_1$, $x_i = +1$ if $v_i \in V_2$). Then:
+\begin{equation}
+\mathrm{cut}(V_1, V_2) = \frac{1}{4} \mathbf{x}^T L \mathbf{x}.
+\end{equation}
+This elegant formula connects the Laplacian to partitioning quality and underlies the spectral bisection method.
+
+\subsection{Balanced Bisection}
+
+A bisection is \emph{balanced} if $|V_1| = \lfloor n/2 \rfloor$ and $|V_2| = \lceil n/2 \rceil$ (or vice versa). Balanced partitions ensure load balancing in parallel computing. The median-based thresholding used in coordinate, inertial, and spectral bisection naturally produces balanced partitions.
+
+\subsection{Toy Example}
+
+Consider a path graph $P_6$: vertices $1$--$2$--$3$--$4$--$5$--$6$.
+\begin{lstlisting}
+A = sparse([1,2,2,3,3,4,4,5,5,6],
+           [2,1,3,2,4,3,5,4,6,5],
+           ones(Int,10), 6, 6)
+d = vec(sum(A, dims=2))   # [1, 2, 2, 2, 2, 1]
+L = Diagonal(d) - A
+
+# Partition: vertices {1,2,3} vs {4,5,6}
+p = [0, 0, 0, 1, 1, 1]
+# Edge cut: only e_{3,4} crosses => cut = 1
+\end{lstlisting}
+
+Another partition \texttt{[0,1,0,1,0,1]} has cut = 5 (every edge crosses). This illustrates that partition quality varies dramatically.
+
+%% ====================================================================
+%% CHAPTER 7: COORDINATE BISECTION AS A MODEL EXAMPLE
+%% ====================================================================
+\section{Coordinate Bisection as a Model Example}
+
+\subsection{The Idea}
+
+Coordinate bisection is the simplest geometric bisection method. Given vertex coordinates $(x_i, y_i)$, it splits vertices along a coordinate axis at the median value. It tries each axis independently and picks the split with the smaller edge cut.
+
+\subsection{Algorithm Outline}
+
+\begin{enumerate}
+\item Compute the median $\bar{x}$ of all $x$-coordinates. Assign vertices with $x_i < \bar{x}$ to group~0 and $x_i \geq \bar{x}$ to group~1. This gives partition $p_x$.
+\item Compute the median $\bar{y}$ of all $y$-coordinates. Produce partition $p_y$ analogously.
+\item Compute $\mathrm{cut}(p_x)$ and $\mathrm{cut}(p_y)$.
+\item Return whichever partition has the smaller edge cut.
+\end{enumerate}
+
+\subsection{Median-Based Splitting}
+
+To ensure a balanced partition (half the vertices on each side), use the median:
+\begin{lstlisting}
+using Statistics
+x = coords[:, 1]
+med = median(x)
+partition_x = Int.(x .>= med)  # 0 if below, 1 if at or above
+\end{lstlisting}
+
+\begin{warningbox}
+\textbf{Tie handling:} If many vertices share the median value, the above simple threshold may not produce a balanced partition. For odd $n$, exact balance is impossible. The skeleton code may use \texttt{sortperm} and assign the first $\lfloor n/2 \rfloor$ sorted vertices to group~0 and the rest to group~1:
+\begin{lstlisting}
+perm = sortperm(x)
+partition = zeros(Int, n)
+partition[perm[div(n,2)+1:end]] .= 1
+\end{lstlisting}
+This guarantees $|V_0| = \lfloor n/2 \rfloor$ and $|V_1| = \lceil n/2 \rceil$.
+\end{warningbox}
+
+\subsection{Why Study Coordinate Bisection}
+
+Even though coordinate bisection is provided (not assigned), you should study its implementation carefully because:
+\begin{itemize}
+\item It establishes the calling convention (input types, output format) that your inertial and spectral implementations must follow.
+\item It shows how to compute edge cuts with the project's data structures.
+\item The inertial method differs from it only in the choice of projection direction.
+\end{itemize}
+
+%% ====================================================================
+%% CHAPTER 8: INERTIAL BISECTION KNOWLEDGE
+%% ====================================================================
+\section{Inertial Bisection Knowledge}
+
+\subsection{Geometric Idea}
+
+Coordinate bisection splits along a fixed axis ($x$ or $y$). Inertial bisection finds the \emph{optimal} splitting direction: a line $L$ through the center of mass of the vertices that minimizes the sum of squared distances from vertices to $L$. The graph is then bisected by a hyperplane \emph{orthogonal} to $L$ passing through the center of mass.
+
+This direction is related to the principal axes of the point distribution, analogous to principal component analysis (PCA).
+
+\subsection{The Mathematics}
+
+\paragraph{Step 1: Center of mass.}
+\begin{equation}
+\bar{x} = \frac{1}{n}\sum_{i=1}^n x_i, \quad \bar{y} = \frac{1}{n}\sum_{i=1}^n y_i.
+\end{equation}
+
+\paragraph{Step 2: Center the coordinates.}
+Define $\tilde{x}_i = x_i - \bar{x}$, $\tilde{y}_i = y_i - \bar{y}$.
+
+\paragraph{Step 3: Compute the scatter quantities.}
+\begin{equation}
+S_{xx} = \sum_{i=1}^n \tilde{x}_i^2, \quad S_{xy} = \sum_{i=1}^n \tilde{x}_i \tilde{y}_i, \quad S_{yy} = \sum_{i=1}^n \tilde{y}_i^2.
+\end{equation}
+
+\paragraph{Step 4: Form the $2\times 2$ matrix.}
+\begin{equation}
+M = \begin{bmatrix} S_{yy} & -S_{xy} \\ -S_{xy} & S_{xx} \end{bmatrix}.
+\end{equation}
+
+Note the swapped placement: $S_{yy}$ is in the $(1,1)$ position, $S_{xx}$ in the $(2,2)$ position. This comes from the derivation of the distance minimization problem.
+
+\paragraph{Step 5: Eigenvector.} Compute the eigenvector $\mathbf{u} = (u_1, u_2)^T$ of $M$ corresponding to the \emph{smallest} eigenvalue. This $\mathbf{u}$ gives the direction of the line $L$.
+
+\paragraph{Step 6: Projection.} Project all centered points onto $\mathbf{u}$:
+\begin{equation}
+t_i = u_1 \tilde{x}_i + u_2 \tilde{y}_i = \mathbf{u} \cdot (\tilde{x}_i, \tilde{y}_i)^T.
+\end{equation}
+
+\paragraph{Step 7: Threshold.} Bisect by the median of $\{t_1, \ldots, t_n\}$, exactly as in coordinate bisection but along the inertial direction.
+
+\subsection{Julia Tools Needed}
+
+\begin{lstlisting}
+using Statistics, LinearAlgebra
+
+# Center of mass
+xbar = mean(coords[:, 1])
+ybar = mean(coords[:, 2])
+
+# Centered coordinates
+xt = coords[:, 1] .- xbar
+yt = coords[:, 2] .- ybar
+
+# Scatter quantities
+Sxx = dot(xt, xt)     # = sum(xt .^ 2)
+Sxy = dot(xt, yt)     # = sum(xt .* yt)
+Syy = dot(yt, yt)
+
+# 2x2 matrix (note the placement!)
+M = [Syy  -Sxy;
+    -Sxy   Sxx]
+
+# Eigendecomposition
+F = eigen(M)
+# F.values[1] is the smallest eigenvalue
+u = F.vectors[:, 1]   # corresponding eigenvector
+
+# Projection
+t = xt .* u[1] .+ yt .* u[2]
+# or equivalently: t = [xt yt] * u
+\end{lstlisting}
+
+\begin{warningbox}
+\textbf{Degenerate cases:}
+\begin{itemize}
+\item If all points are collinear, $M$ has a zero eigenvalue. The eigenvector is still well-defined.
+\item If $S_{xx} = S_{yy}$ and $S_{xy} = 0$ (e.g., points on a circle centered at origin), both eigenvalues of $M$ are equal. Any direction works; the partition quality may be poor.
+\item Ties at the median of $t$: use \texttt{sortperm}-based assignment for guaranteed balance.
+\end{itemize}
+\end{warningbox}
+
+\begin{notebox}
+\textbf{Implementation strategy:} The inertial bisection differs from coordinate bisection \emph{only} in how the 1D values for thresholding are obtained. In coordinate bisection, the 1D values are $x_i$ or $y_i$. In inertial bisection, they are the projections $t_i$. The rest (thresholding, edge cut computation, output format) is identical. Study the coordinate skeleton and adapt.
+\end{notebox}
+
+%% ====================================================================
+%% CHAPTER 9: SPECTRAL BISECTION KNOWLEDGE
+%% ====================================================================
+\section{Spectral Bisection Knowledge}
+
+\subsection{The Graph Laplacian and Its Spectrum}
+
+The Laplacian $L = D - A$ is symmetric positive semidefinite. Its eigenvalues satisfy:
+\begin{equation}
+0 = \lambda^{(1)} \leq \lambda^{(2)} \leq \cdots \leq \lambda^{(n)}.
+\end{equation}
+
+The smallest eigenvalue $\lambda^{(1)} = 0$ has eigenvector $\mathbf{u}^{(1)} = \frac{1}{\sqrt{n}}\mathbf{1}$ (the constant vector). This reflects the fact that $L\mathbf{1} = \mathbf{0}$: each row of $L$ sums to zero.
+
+\subsection{The Fiedler Vector}
+
+The eigenvector $\mathbf{u}^{(2)}$ associated with the second-smallest eigenvalue $\lambda^{(2)}$ is called the \textbf{Fiedler vector}. It encodes the graph's connectivity structure and is the key to spectral partitioning.
+
+Intuitively: the Fiedler vector solves a relaxed version of the balanced min-cut problem. Components of $\mathbf{u}^{(2)}$ that are positive correspond to one side of a good partition; negative components correspond to the other.
+
+\subsection{Thresholding Strategies}
+
+\paragraph{Threshold at zero:} Assign vertex $i$ to $V_1$ if $u^{(2)}_i < 0$ and to $V_2$ if $u^{(2)}_i \geq 0$. This tends to minimize edge cut but may produce an \emph{unbalanced} partition.
+
+\paragraph{Threshold at median:} Assign vertices to $V_1$ or $V_2$ based on whether $u^{(2)}_i$ is below or above the median of the Fiedler vector. This \emph{guarantees} a balanced partition ($|V_1| = \lfloor n/2 \rfloor$).
+
+For this project, median thresholding is the standard approach.
+
+\subsection{Sparse Laplacian Construction}
+
+\begin{lstlisting}
+using SparseArrays, LinearAlgebra
+
+# Given a sparse adjacency matrix A:
+d = vec(sum(A, dims=2))   # degree vector
+L = Diagonal(d) - A       # sparse Laplacian
+# or equivalently:
+L = spdiagm(0 => d) - A
+\end{lstlisting}
+
+\subsection{Using Arpack.eigs}
+
+For large graphs ($n > 1000$), \texttt{eigen(L)} is prohibitively expensive because it computes \emph{all} $n$ eigenvalues of a dense matrix. Instead, use \texttt{Arpack.eigs} to compute only the few smallest eigenpairs of the sparse $L$:
+
+\begin{lstlisting}
+using Arpack
+
+# Compute the 2 smallest eigenvalues/vectors:
+vals, vecs = eigs(L; nev=2, which=:SM, tol=1e-8, maxiter=300)
+# vals: vector of eigenvalues (not necessarily sorted!)
+# vecs: matrix whose columns are eigenvectors
+\end{lstlisting}
+
+\paragraph{Key parameters:}
+\begin{center}
+\begin{tabular}{lp{9cm}}
+\toprule
+\textbf{Parameter} & \textbf{Meaning} \\
+\midrule
+\texttt{nev} & Number of eigenvalues to compute. Use \texttt{nev=2} (we need $\lambda^{(1)}$ and $\lambda^{(2)}$). \\
+\texttt{which} & \texttt{:SM} = smallest magnitude. This finds eigenvalues closest to zero. \\
+\texttt{tol} & Convergence tolerance. Default $10^{-6}$ is usually fine; use $10^{-8}$ for safety. \\
+\texttt{maxiter} & Maximum iterations for the Arnoldi/Lanczos process. Increase if convergence fails. \\
+\texttt{ncv} & Number of Lanczos vectors. Must satisfy \texttt{ncv > nev}. Default is usually adequate; try \texttt{ncv=20} if convergence is slow. \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\begin{warningbox}
+\textbf{Sorting is not guaranteed.} The eigenvalues returned by \texttt{eigs} may not be in ascending order. Always sort them yourself:
+\begin{lstlisting}
+perm = sortperm(real.(vals))
+vals = vals[perm]
+vecs = vecs[:, perm]
+fiedler = real.(vecs[:, 2])  # second-smallest eigenvector
+\end{lstlisting}
+\end{warningbox}
+
+\begin{warningbox}
+\textbf{Complex numbers.} Even though $L$ is real symmetric, \texttt{eigs} may return complex values with tiny imaginary parts due to numerical noise. Use \texttt{real.()} to extract the real parts.
+\end{warningbox}
+
+\subsection{Extracting the Fiedler Vector Safely}
+
+\begin{lstlisting}
+vals, vecs = eigs(L; nev=2, which=:SM)
+perm = sortperm(real.(vals))
+fiedler = real.(vecs[:, perm[2]])
+\end{lstlisting}
+
+Then threshold:
+\begin{lstlisting}
+med = median(fiedler)
+partition = Int.(fiedler .>= med)
+\end{lstlisting}
+
+Or, for guaranteed balance with \texttt{sortperm}:
+\begin{lstlisting}
+perm_f = sortperm(fiedler)
+partition = zeros(Int, n)
+partition[perm_f[div(n,2)+1:end]] .= 1
+\end{lstlisting}
+
+\subsection{Edge Cases}
+
+\paragraph{Disconnected graphs.} If the graph has $k$ connected components, then $\lambda^{(1)} = \cdots = \lambda^{(k)} = 0$. The Fiedler vector is the eigenvector corresponding to the smallest \emph{positive} eigenvalue. With \texttt{nev=2}, if both eigenvalues are (near-)zero, you may need to request more eigenvalues (\texttt{nev=3} or more).
+
+\paragraph{Sign ambiguity.} Eigenvectors are determined only up to sign: $-\mathbf{u}^{(2)}$ is equally valid. This does not affect partitioning, since thresholding at the median is symmetric.
+
+\paragraph{Ties in the Fiedler vector.} If many components of $\mathbf{u}^{(2)}$ are identical (e.g., on highly symmetric graphs), the partition may be arbitrary among those tied vertices. Use \texttt{sortperm}-based assignment for balance.
+
+%% ====================================================================
+%% CHAPTER 10: RECURSIVE BISECTION KNOWLEDGE
+%% ====================================================================
+\section{Recursive Bisection Knowledge}
+
+\subsection{From Bisection to $p$-Way Partitioning}
+
+A bisection splits a graph into 2 parts. To obtain $p = 2^l$ parts, apply bisection recursively: bisect the whole graph into 2, then bisect each half into 2, and so on for $l$ levels.
+
+\subsection{Recursion Basics in Julia}
+
+\begin{lstlisting}
+function factorial(n)
+    if n <= 1
+        return 1        # base case
+    else
+        return n * factorial(n - 1)  # recursive case
+    end
+end
+\end{lstlisting}
+
+For recursive bisection, the recursion structure looks like:
+\begin{lstlisting}
+function rec_bisect(data, p, offset)
+    if p == 1
+        # base case: this subset is a single partition
+        # label all vertices in this subset with index 'offset'
+    else
+        # bisect 'data' into (data1, data2)
+        # rec_bisect(data1, div(p, 2), offset)
+        # rec_bisect(data2, div(p, 2), offset + div(p, 2))
+    end
+end
+\end{lstlisting}
+
+\subsection{The Key Challenge: Index Mapping}
+
+When recursing into a subgraph, you work with a subset of the original vertices. The biggest implementation challenge is keeping track of which local vertex index maps to which global vertex index.
+
+\paragraph{Approach: carry an index set.}
+\begin{lstlisting}
+# vertices_global: vector of global indices in this subproblem
+# e.g., [3, 7, 11, 15] means we are working with 4 vertices
+# whose global IDs are 3, 7, 11, 15.
+
+# After bisecting, suppose local partition is:
+# group 0: local indices [1, 3] -> global [3, 11]
+# group 1: local indices [2, 4] -> global [7, 15]
+
+group0_global = vertices_global[findall(local_part .== 0)]
+group1_global = vertices_global[findall(local_part .== 1)]
+\end{lstlisting}
+
+\paragraph{Extracting a subgraph.} Given a subset of vertex indices $S \subseteq V$, the subgraph adjacency matrix is:
+\begin{lstlisting}
+A_sub = A[S, S]   # for sparse A, this extracts the submatrix
+\end{lstlisting}
+
+Similarly for coordinates:
+\begin{lstlisting}
+coords_sub = coords[S, :]
+\end{lstlisting}
+
+\begin{warningbox}
+\textbf{Common bug:} After extracting \texttt{A\_sub = A[S, S]}, the vertices in \texttt{A\_sub} are numbered $1, \ldots, |S|$ (local indices). When the bisection returns a partition of these local indices, you must map back to global indices using \texttt{S} before writing into the global partition vector.
+\end{warningbox}
+
+\subsection{Pseudocode for Recursive Bisection}
+
+\begin{quote}
+\texttt{function recursive\_bisection(A, coords, p):} \\
+\quad \texttt{n = size(A, 1)} \\
+\quad \texttt{partition = zeros(Int, n)} \\
+\quad \texttt{vertices = collect(1:n)} \\
+\quad \texttt{recurse!(A, coords, vertices, partition, p, 0)} \\
+\quad \texttt{return partition}
+
+\medskip
+\texttt{function recurse!(A, coords, verts, partition, p, offset):} \\
+\quad \texttt{if p == 1:} \\
+\quad\quad \texttt{partition[verts] .= offset} \\
+\quad\quad \texttt{return} \\
+\quad \texttt{end} \\
+\quad \texttt{A\_sub = A[verts, verts]} \\
+\quad \texttt{coords\_sub = coords[verts, :]} \\
+\quad \texttt{local\_part = bisect(A\_sub, coords\_sub)  \# returns 0/1 labels} \\
+\quad \texttt{left = verts[findall(local\_part .== 0)]} \\
+\quad \texttt{right = verts[findall(local\_part .== 1)]} \\
+\quad \texttt{recurse!(A, coords, left, partition, p $\div$ 2, offset)} \\
+\quad \texttt{recurse!(A, coords, right, partition, p $\div$ 2, offset + p $\div$ 2)}
+\end{quote}
+
+\begin{notebox}
+\textbf{This is pseudocode, not the final implementation.} The exact function signature and data flow must match the provided skeleton in \texttt{recursive\_bisection.jl}. Study that skeleton to understand what arguments it expects and what it returns.
+\end{notebox}
+
+\subsection{Testing Recursion on Tiny Examples}
+
+Before running on large meshes, test with a small graph:
+\begin{lstlisting}
+# Path graph: 1--2--3--4--5--6--7--8
+A8 = spzeros(Int, 8, 8)
+for i in 1:7
+    A8[i, i+1] = 1
+    A8[i+1, i] = 1
+end
+coords8 = Float64[1 0; 2 0; 3 0; 4 0; 5 0; 6 0; 7 0; 8 0]
+
+# Recursive bisection into p=4 parts should produce
+# something like {1,2}, {3,4}, {5,6}, {7,8} with labels 0,1,2,3
+\end{lstlisting}
+
+\subsection{Complexity and Edge Cases}
+
+For $p = 2^l$ partitions, the recursion has $l$ levels. At level $k$, there are $2^k$ subproblems, each of size approximately $n / 2^k$. The total cost depends on the bisection method:
+\begin{itemize}
+\item Coordinate/inertial: $O(n \log p)$ (sorting at each level).
+\item Spectral: $O(n \cdot \mathrm{nnz} \cdot \log p)$ (eigenvalue computation at each level).
+\end{itemize}
+
+Edge cases: if $p = 1$, no bisection is needed. If the subgraph has 0 or 1 vertices, handle gracefully.
+
+%% ====================================================================
+%% CHAPTER 11: WORKING WITH PROJECT PACKAGES
+%% ====================================================================
+\section{Working with Packages Used in the Project}
+
+\subsection{Package Management Basics}
+
+\begin{lstlisting}[style=shellstyle]
+julia> ]
+(graph_part) pkg> status         # list installed packages
+(graph_part) pkg> add FooBar     # add a new package
+(graph_part) pkg> update         # update all packages
+(graph_part) pkg> rm FooBar      # remove a package
+\end{lstlisting}
+
+To check a specific package version:
+\begin{lstlisting}[style=shellstyle]
+(graph_part) pkg> status Arpack
+\end{lstlisting}
+
+To access package documentation from the REPL:
+\begin{lstlisting}
+using Arpack
+?eigs    # in help mode
+\end{lstlisting}
+
+\subsection{Arpack.jl Essentials}
+
+\texttt{Arpack.jl} provides the \texttt{eigs} function, which wraps ARPACK's Implicitly Restarted Arnoldi Method (IRAM). For symmetric matrices, this becomes the Lanczos algorithm.
+
+\begin{lstlisting}
+using Arpack
+
+# Typical usage for spectral bisection:
+vals, vecs = eigs(L; nev=2, which=:SM)
+\end{lstlisting}
+
+Options for \texttt{which}:
+\begin{center}
+\begin{tabular}{ll}
+\toprule
+\texttt{:SM} & Smallest Magnitude \\
+\texttt{:LM} & Largest Magnitude \\
+\texttt{:SR} & Smallest Real part \\
+\texttt{:LR} & Largest Real part \\
+\texttt{:SI} / \texttt{:LI} & Smallest / Largest Imaginary part \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+For the Laplacian (positive semidefinite), \texttt{:SM} finds eigenvalues closest to zero, which is what we want.
+
+\begin{warningbox}
+\textbf{Convergence issues:} If \texttt{eigs} throws an \texttt{ARPACKException}, try: increasing \texttt{maxiter}, increasing \texttt{ncv} (e.g., \texttt{ncv=40}), or loosening \texttt{tol}.
+\end{warningbox}
+
+\subsection{Metis.jl}
+
+\texttt{Metis.jl} wraps the METIS graph partitioning library. You use it for comparison, not implementation.
+
+\begin{lstlisting}
+using Metis
+
+# Partition a graph (given as sparse adjacency matrix) into p parts:
+partition = Metis.partition(A, p)
+# Returns a Vector{Int32} of 1-based labels (1, 2, ..., p)
+\end{lstlisting}
+
+\begin{notebox}
+\textbf{Label convention:} METIS returns 1-based labels ($1, 2, \ldots, p$), while the project's own bisection functions may use 0-based labels ($0, 1$). Be careful when comparing or combining results. Convert with \texttt{partition .- 1} if needed.
+\end{notebox}
+
+\subsection{CairoMakie for Plotting}
+
+\texttt{CairoMakie} is a non-interactive backend of the Makie plotting library, producing publication-quality PDF/SVG/PNG output.
+
+\begin{lstlisting}
+using CairoMakie
+
+# Basic scatter plot of mesh vertices colored by partition:
+fig = Figure()
+ax = Axis(fig[1,1]; title="Partition", aspect=DataAspect())
+scatter!(ax, coords[:,1], coords[:,2];
+         color=partition, colormap=:Set1_4,
+         markersize=3)
+save("partition_plot.pdf", fig)
+\end{lstlisting}
+
+\paragraph{Plotting edges (mesh lines):}
+\begin{lstlisting}
+# Collect line segments from the adjacency matrix
+for j in 1:n
+    for idx in nzrange(A, j)
+        i = rowvals(A)[idx]
+        if i < j   # avoid drawing each edge twice
+            lines!(ax, [coords[i,1], coords[j,1]],
+                       [coords[i,2], coords[j,2]];
+                   color=:gray, linewidth=0.3)
+        end
+    end
+end
+\end{lstlisting}
+
+\subsection{PrettyTables.jl}
+
+\begin{lstlisting}
+using PrettyTables
+
+# Data as a matrix:
+data = ["airfoil1" 94 182;
+        "netz2"    52 38]
+header = ["Mesh", "Coordinate", "METIS"]
+
+# Print to terminal:
+pretty_table(data; header=header)
+
+# Print as LaTeX:
+pretty_table(data; header=header, backend=Val(:latex))
+\end{lstlisting}
+
+The LaTeX output can be pasted directly into your report.
+
+\subsection{MAT.jl for Loading Data}
+
+The project meshes are stored in \texttt{.mat} files (MATLAB format). Loading them:
+\begin{lstlisting}
+using MAT
+
+file = matopen("Meshes/2D/airfoil1.mat")
+A = read(file, "A")           # adjacency matrix (sparse)
+coords = read(file, "coords") # n x 2 coordinate matrix
+close(file)
+
+# Or all at once:
+data = matread("Meshes/2D/airfoil1.mat")
+A = data["A"]
+coords = data["coords"]
+\end{lstlisting}
+
+%% ====================================================================
+%% CHAPTER 12: PLOTTING AND VISUALIZATION
+%% ====================================================================
+\section{Plotting and Visualization}
+
+\subsection{What a Partition Plot Should Communicate}
+
+A good partition plot shows:
+\begin{itemize}
+\item The mesh geometry (vertex positions, edge connectivity).
+\item The partition assignment of each vertex (distinct colors for each part).
+\item Optionally, the cut edges (edges connecting different parts).
+\end{itemize}
+
+\subsection{Common Workflow}
+
+\begin{enumerate}
+\item Load the mesh (adjacency matrix and coordinates).
+\item Compute the partition using your algorithm.
+\item Create a \texttt{Figure} and \texttt{Axis}.
+\item Plot the edges as thin gray lines.
+\item Overlay a scatter plot of vertices colored by partition label.
+\item Add a title, legend, or colorbar.
+\item Save to PDF.
+\end{enumerate}
+
+\subsection{Verifying Plot Correctness}
+
+\begin{itemize}
+\item Check that the number of colors matches the number of partitions.
+\item Visually confirm that the partition boundary is ``thin'' (few cut edges).
+\item Compare with the METIS partition plot---the edge cuts should be in the same ballpark.
+\item If the plot looks random (salt-and-pepper), your partition vector is likely corrupted or your eigenvector extraction has a bug.
+\end{itemize}
+
+\subsection{Common Visualization Mistakes}
+
+\begin{itemize}
+\item Plotting coordinates with swapped $x$ and $y$.
+\item Using a continuous colormap instead of a discrete one for partition labels.
+\item Forgetting \texttt{aspect=DataAspect()}, causing the mesh to appear distorted.
+\item Not saving with sufficient resolution.
+\end{itemize}
+
+%% ====================================================================
+%% CHAPTER 13: BENCHMARKING AND REPORTING
+%% ====================================================================
+\section{Benchmarking and Reporting}
+
+\subsection{Running Benchmarks}
+
+The project provides \texttt{main\_bench.jl}, which calls bisection and recursive bisection functions on several meshes and reports edge cuts.
+
+\begin{lstlisting}[style=shellstyle]
+julia> include("main_bench.jl")
+\end{lstlisting}
+
+\subsection{Timing in Julia}
+
+\begin{lstlisting}
+@time result = my_function(args...)
+# prints: elapsed time, memory allocated, GC time
+
+t = @elapsed begin
+    result = my_function(args...)
+end
+# t is the elapsed time in seconds (Float64)
+\end{lstlisting}
+
+\begin{warningbox}
+\textbf{First-run compilation:} The first time you call a function, Julia compiles it. This can dominate the timing. Always run a function at least once before timing it. For serious benchmarking, use \texttt{BenchmarkTools.jl}:
+\begin{lstlisting}
+using BenchmarkTools
+@btime my_function($args...)  # runs many times, reports minimum
+\end{lstlisting}
+For this project, precise timing is less important than correct edge cuts. \texttt{@time} after a warm-up call is sufficient.
+\end{warningbox}
+
+\subsection{Organizing Results}
+
+Build a table with rows for each mesh and columns for each algorithm:
+\begin{center}
+\begin{tabular}{lccccc}
+\toprule
+\textbf{Mesh} & \textbf{Coord.} & \textbf{Inertial} & \textbf{Spectral} & \textbf{METIS} \\
+\midrule
+airfoil1 & 94 & ? & ? & 182 \\
+\ldots & \ldots & \ldots & \ldots & \ldots \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Use \texttt{PrettyTables.jl} with the LaTeX backend to generate this table automatically.
+
+\subsection{Qualitative Discussion}
+
+When reporting results, consider:
+\begin{itemize}
+\item Which algorithm gives the smallest edge cut on each mesh?
+\item Are there meshes where coordinate bisection outperforms spectral? Why might that happen?
+\item Does spectral bisection ever produce a surprisingly poor partition? (This can happen on certain geometries.)
+\item How does METIS compare? (METIS uses multilevel refinement and is generally better, but not always by much.)
+\item For recursive bisection: how do edge cuts scale with $p$?
+\end{itemize}
+
+\begin{tipbox}
+\textbf{Do not overclaim.} Report what you observe. If spectral is worse than coordinate on a particular mesh, that is an interesting observation, not a failure. Possible explanations include: the Fiedler vector reflects algebraic connectivity, not geometric proximity; the mesh may have an elongated shape that aligns well with a coordinate axis.
+\end{tipbox}
+
+%% ====================================================================
+%% CHAPTER 14: DEBUGGING JULIA CODE
+%% ====================================================================
+\section{Debugging Julia Code}
+
+\subsection{Reading Stack Traces}
+
+When Julia throws an error, it prints a stack trace. Read it from top to bottom:
+\begin{lstlisting}[style=shellstyle]
+ERROR: BoundsError: attempt to access 5-element Vector{Int64}
+  at index [6]
+Stacktrace:
+ [1] getindex
+   @ ./array.jl:924 [inlined]
+ [2] my_function(v::Vector{Int64})
+   @ Main ./part_inertial.jl:17
+ [3] include(fname::String)
+   @ Base ./client.jl:489
+\end{lstlisting}
+
+The most useful frame is typically \#2: your code at \texttt{part\_inertial.jl} line 17. Frame \#1 is the internal Julia function that actually threw the error.
+
+\subsection{Common Errors and Their Causes}
+
+\begin{center}
+\begin{tabular}{lp{8cm}}
+\toprule
+\textbf{Error} & \textbf{Common cause} \\
+\midrule
+\texttt{BoundsError} & Array index out of range. Check loop bounds, off-by-one errors, 0-vs-1 indexing. \\
+\texttt{MethodError} & No method matching the argument types. Often caused by passing the wrong type (e.g., a vector where a matrix was expected). \\
+\texttt{DimensionMismatch} & Matrix/vector dimensions incompatible for the operation. Check \texttt{size()} of all operands. \\
+\texttt{UndefVarError} & Variable not defined. Typo in name, or scope issue (global vs local). \\
+\texttt{LoadError} & Syntax error in an \texttt{include()}d file, or a missing package. \\
+\texttt{SingularException} & Matrix is singular. For Laplacians, this is expected (zero eigenvalue). \\
+\texttt{ARPACKException} & \texttt{eigs} did not converge. Increase \texttt{maxiter} or \texttt{ncv}. \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\subsection{Debugging Tools}
+
+\begin{lstlisting}
+@show variable             # print name and value
+println("x = ", x)        # custom print
+typeof(x)                 # check the type
+size(x)                   # check dimensions
+axes(x)                   # check valid index ranges
+length(x)                 # number of elements
+extrema(x)                # (min, max) of a collection
+@assert length(p) == n "Partition length mismatch"
+\end{lstlisting}
+
+\subsection{Debugging Recursive Functions}
+
+Add a depth counter and print at each level:
+\begin{lstlisting}
+function recurse(verts, p, offset; depth=0)
+    indent = "  " ^ depth
+    println("$(indent)recurse: |verts|=$(length(verts)), "
+          * "p=$p, offset=$offset")
+    # ...
+end
+\end{lstlisting}
+
+Test with a graph of 4--8 vertices and $p = 2$ or $p = 4$ to verify the recursion tree.
+
+\subsection{Isolating Bugs in Skeleton Code}
+
+If the provided code fails, it is most likely because your function returns unexpected types or shapes. Checklist:
+\begin{enumerate}
+\item Does your function return the correct type? (A \texttt{Vector{Int}} of partition labels?)
+\item Is the length of the returned vector equal to $n$?
+\item Are the labels in the expected range (e.g., $\{0, 1\}$ for bisection)?
+\item Does the partition have roughly balanced sizes?
+\end{enumerate}
+
+%% ====================================================================
+%% CHAPTER 15: PERFORMANCE ESSENTIALS
+%% ====================================================================
+\section{Julia Performance Essentials for This Project}
+
+\subsection{Type Stability}
+
+A function is \emph{type-stable} if the compiler can infer the output type from the input types alone. Type-stable code is fast; type-unstable code triggers dynamic dispatch.
+
+\begin{lstlisting}
+# Type-stable:
+function f(x::Float64)
+    return x^2 + 1.0
+end
+
+# Type-unstable (bad):
+function g(x)
+    if x > 0
+        return x    # Float64
+    else
+        return "negative"  # String!
+    end
+end
+\end{lstlisting}
+
+For this project, type stability issues rarely arise if you avoid mixing types unnecessarily.
+
+\subsection{Avoid Global Variables}
+
+Global variables are type-unstable because their type can change at any time. Wrap your code in functions:
+\begin{lstlisting}
+# BAD:
+A = load_graph(...)
+result = heavy_computation(A)  # slow at top level
+
+# GOOD:
+function main()
+    A = load_graph(...)
+    result = heavy_computation(A)
+    return result
+end
+main()
+\end{lstlisting}
+
+\subsection{Preallocation}
+
+Avoid growing arrays dynamically in hot loops:
+\begin{lstlisting}
+# BAD:
+result = []
+for i in 1:n
+    push!(result, compute(i))
+end
+
+# GOOD:
+result = Vector{Float64}(undef, n)
+for i in 1:n
+    result[i] = compute(i)
+end
+\end{lstlisting}
+
+\subsection{Use eachindex}
+
+\texttt{eachindex} is safer and sometimes faster than \texttt{1:length(v)}:
+\begin{lstlisting}
+for i in eachindex(v)
+    v[i] = f(v[i])
+end
+\end{lstlisting}
+
+\subsection{Sparse vs Dense Complexity}
+
+\begin{center}
+\begin{tabular}{lcc}
+\toprule
+\textbf{Operation} & \textbf{Dense $n \times n$} & \textbf{Sparse (nnz nonzeros)} \\
+\midrule
+Matrix-vector product & $O(n^2)$ & $O(\mathrm{nnz})$ \\
+Full eigendecomposition & $O(n^3)$ & $O(n^3)$ (don't do this!) \\
+\texttt{eigs} (few eigenpairs) & --- & $O(n \cdot \mathrm{nnz} \cdot k)$ \\
+Row/column sum & $O(n^2)$ & $O(\mathrm{nnz})$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\begin{warningbox}
+\textbf{Never call \texttt{eigen(Matrix(L))} on a large sparse Laplacian.} Converting to dense and computing all eigenvalues is $O(n^3)$ in time and $O(n^2)$ in memory. For $n = 10{,}000$, that is $10^{12}$ operations and 800~MB. Use \texttt{eigs(L; nev=2, which=:SM)} instead.
+\end{warningbox}
+
+\subsection{When Clarity Beats Micro-optimization}
+
+For this project, correctness and clarity matter far more than shaving milliseconds. If a vectorized one-liner is confusing, write an explicit loop instead---Julia loops are fast. Do not optimize before verifying correctness.
+
+
+%% ====================================================================
+%% CHAPTER 17: REFERENCE APPENDIX
+%% ====================================================================
+\section{Reference Appendix}
+
+\subsection{Julia Syntax Quick Reference}
+
+\begin{center}
+\begin{longtable}{lp{7.5cm}}
+\toprule
+\textbf{Syntax} & \textbf{Meaning} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Syntax} & \textbf{Meaning} \\
+\midrule
+\endhead
+\texttt{x = 5} & Assignment \\
+\texttt{x::Int} & Type annotation \\
+\texttt{1:n} & Range from 1 to $n$ \\
+\texttt{1:2:n} & Range with step 2 \\
+\texttt{a:b} & Inclusive range $[a, b]$ \\
+\texttt{for i in 1:n ... end} & For loop \\
+\texttt{while cond ... end} & While loop \\
+\texttt{if/elseif/else/end} & Conditional \\
+\texttt{cond ? a : b} & Ternary operator \\
+\texttt{function f(x) ... end} & Function definition \\
+\texttt{f(x) = expr} & Short function definition \\
+\texttt{x -> expr} & Anonymous function \\
+\texttt{f.(x)} & Broadcast $f$ element-wise \\
+\texttt{x .+ y} & Element-wise addition \\
+\texttt{@. expr} & Broadcast everything in \texttt{expr} \\
+\texttt{a, b = f()} & Destructure returned tuple \\
+\texttt{v[i]} & Index into array \\
+\texttt{v[end]} & Last element \\
+\texttt{A[i, j]} & Matrix element \\
+\texttt{A[:, j]} & Column $j$ \\
+\texttt{A[i, :]} & Row $i$ \\
+\texttt{@view A[i, :]} & View (no copy) \\
+\texttt{using Pkg} & Load package \\
+\texttt{include("f.jl")} & Execute file \\
+\texttt{\#} & Line comment \\
+\texttt{\#= ... =\#} & Block comment \\
+\bottomrule
+\end{longtable}
+\end{center}
+
+\subsection{Array Operations Reference}
+
+\begin{center}
+\begin{longtable}{lp{7cm}}
+\toprule
+\textbf{Function} & \textbf{Description} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Function} & \textbf{Description} \\
+\midrule
+\endhead
+\texttt{zeros(n)}, \texttt{zeros(m,n)} & Zero vector / matrix \\
+\texttt{ones(n)} & Ones vector \\
+\texttt{fill(v, n)} & Vector of $n$ copies of \texttt{v} \\
+\texttt{rand(n)}, \texttt{randn(n)} & Random uniform / normal \\
+\texttt{similar(A)} & Uninitialized array, same shape/type \\
+\texttt{copy(A)} & Shallow copy \\
+\texttt{length(v)} & Number of elements \\
+\texttt{size(A)}, \texttt{size(A,d)} & Dimensions \\
+\texttt{eachindex(A)} & Iterator over valid indices \\
+\texttt{push!(v, x)} & Append \texttt{x} to \texttt{v} \\
+\texttt{sort(v)}, \texttt{sort!(v)} & Sort (new / in-place) \\
+\texttt{sortperm(v)} & Permutation that sorts \texttt{v} \\
+\texttt{findall(f, v)} & Indices where \texttt{f} is true \\
+\texttt{findfirst(f, v)} & First index where \texttt{f} is true \\
+\texttt{sum(A; dims=d)} & Sum along dimension \texttt{d} \\
+\texttt{maximum(v)}, \texttt{minimum(v)} & Max / min \\
+\texttt{argmax(v)}, \texttt{argmin(v)} & Index of max / min \\
+\texttt{vec(A)} & Flatten to 1D vector \\
+\texttt{reshape(A, m, n)} & Reshape \\
+\texttt{hcat(a, b)}, \texttt{vcat(a, b)} & Horizontal / vertical concatenation \\
+\texttt{collect(iter)} & Materialize an iterator \\
+\bottomrule
+\end{longtable}
+\end{center}
+
+\subsection{Linear Algebra Functions Reference}
+
+\begin{center}
+\begin{tabular}{lp{7cm}}
+\toprule
+\textbf{Function} & \textbf{Description} \\
+\midrule
+\texttt{dot(u, v)} & Inner product \\
+\texttt{norm(v)} & Euclidean norm \\
+\texttt{A * B} & Matrix multiply \\
+\texttt{A'} & Adjoint (conjugate transpose) \\
+\texttt{transpose(A)} & Transpose (no conjugation) \\
+\texttt{det(A)} & Determinant \\
+\texttt{tr(A)} & Trace \\
+\texttt{inv(A)} & Inverse (avoid if possible) \\
+\texttt{eigen(A)} & Full eigendecomposition \\
+\texttt{eigvals(A)} & Eigenvalues only \\
+\texttt{Diagonal(d)} & Diagonal matrix from vector \\
+\texttt{Symmetric(A)} & Symmetric wrapper \\
+\texttt{I} & Identity (UniformScaling) \\
+\texttt{diag(A)} & Extract diagonal \\
+\texttt{diagm(0 => d)} & Construct diagonal matrix \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\subsection{Sparse Matrix Functions Reference}
+
+\begin{center}
+\begin{tabular}{lp{7cm}}
+\toprule
+\textbf{Function} & \textbf{Description} \\
+\midrule
+\texttt{sparse(I, J, V, m, n)} & Construct from COO triplets \\
+\texttt{spzeros(m, n)} & Empty sparse matrix \\
+\texttt{spdiagm(0 => d)} & Sparse diagonal matrix \\
+\texttt{nnz(A)} & Number of stored nonzeros \\
+\texttt{nonzeros(A)} & Vector of nonzero values \\
+\texttt{rowvals(A)} & Row indices (CSC) \\
+\texttt{nzrange(A, j)} & Nonzero index range in column \texttt{j} \\
+\texttt{dropzeros!(A)} & Remove stored zeros \\
+\texttt{A[S, S]} & Submatrix extraction \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\subsection{Graph Partition Representations}
+
+\begin{center}
+\begin{tabular}{lp{8cm}}
+\toprule
+\textbf{Representation} & \textbf{Description} \\
+\midrule
+Label vector & \texttt{p::Vector\{Int\}}, \texttt{p[i]} $\in \{0, \ldots, k-1\}$ \\
+Index set & \texttt{group\_k = findall(p .== k)} \\
+Bit mask & \texttt{mask = p .== k} (BitVector) \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\subsection{Common Errors and Fixes}
+
+\begin{center}
+\begin{longtable}{lp{8cm}}
+\toprule
+\textbf{Error} & \textbf{Fix} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Error} & \textbf{Fix} \\
+\midrule
+\endhead
+\texttt{BoundsError} at index 0 & Change to 1-based indexing \\
+\texttt{MethodError: no method matching} & Check \texttt{typeof} of arguments; likely wrong type \\
+\texttt{DimensionMismatch} & Use \texttt{size()} on all operands \\
+\texttt{UndefVarError: x not defined} & Check spelling; check scope \\
+\texttt{LoadError} in \texttt{include} & Fix syntax error in included file \\
+\texttt{ARPACKException} & Increase \texttt{maxiter} or \texttt{ncv} in \texttt{eigs} \\
+Partition all zeros or all ones & Check threshold logic; verify Fiedler vector is not constant \\
+Edge cut = 0 & Partition has all vertices on one side \\
+Plot looks random & Partition vector indices don't match vertex ordering \\
+\bottomrule
+\end{longtable}
+\end{center}
+
+\subsection{Useful REPL Commands}
+
+\begin{center}
+\begin{tabular}{lp{8cm}}
+\toprule
+\textbf{Command} & \textbf{Description} \\
+\midrule
+\texttt{?function\_name} & Documentation \\
+\texttt{]status} & Installed packages \\
+\texttt{]activate .} & Activate local project \\
+\texttt{;ls} & List files (shell mode) \\
+\texttt{methods(f)} & List all methods of function \texttt{f} \\
+\texttt{@which f(x)} & Which method is called \\
+\texttt{varinfo()} & Variables in scope \\
+\texttt{sizeof(x)} & Memory size in bytes \\
+\texttt{supertypes(T)} & Type hierarchy \\
+\texttt{fieldnames(T)} & Fields of a composite type \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+%% ====================================================================
+%% CHAPTER 18: MINI-EXERCISES
+%% ====================================================================
+\section{Mini-Exercises for Learning}
+
+These exercises are for self-study. They use small toy data, not the project meshes.
+
+\paragraph{Exercise 1: Adjacency matrix.}
+Create the adjacency matrix for the cycle graph $C_5$ (5 vertices in a cycle: 1--2--3--4--5--1). Verify it is symmetric and has zero diagonal. \emph{Hint:} use \texttt{sparse}.
+
+\paragraph{Exercise 2: Degree vector.}
+From the adjacency matrix in Exercise~1, compute the degree vector $d$. Verify that every vertex has degree~2. \emph{Hint:} \texttt{vec(sum(A, dims=2))}.
+
+\paragraph{Exercise 3: Laplacian.}
+Build the Laplacian $L = D - A$ for $C_5$. Verify that $L \mathbf{1} = \mathbf{0}$. \emph{Hint:} \texttt{L * ones(5)} should be (approximately) the zero vector.
+
+\paragraph{Exercise 4: Edge cut.}
+For $C_5$ with partition \texttt{[0, 0, 1, 1, 0]}, compute the edge cut by iterating over the nonzeros of $A$. Verify the answer is~2 (edges 2--3 and 5--1 cross the partition). \emph{Hint:} don't forget to divide by 2 for undirected edges.
+
+\paragraph{Exercise 5: Median splitting.}
+Given coordinates \texttt{x = [1.0, 3.0, 2.0, 5.0, 4.0, 6.0]}, split into two groups at the median. Verify the groups have equal size. \emph{Hint:} use \texttt{sortperm}.
+
+\paragraph{Exercise 6: Eigenvectors of a $2 \times 2$ matrix.}
+Compute the eigenvalues and eigenvectors of
+$M = \begin{bmatrix} 3 & -1 \\ -1 & 3 \end{bmatrix}$
+by hand, then verify with \texttt{eigen(M)}. \emph{Hint:} eigenvalues are $2$ and $4$.
+
+\paragraph{Exercise 7: Fiedler vector on a small graph.}
+Construct the Laplacian of the path graph $P_4$: 1--2--3--4. Compute all eigenvalues with \texttt{eigen}. Identify the Fiedler vector. Threshold at its median to produce a bisection. What is the edge cut? \emph{Hint:} the optimal bisection cuts edge 2--3, giving cut~$= 1$.
+
+\paragraph{Exercise 8: Sparse eigs.}
+Construct the sparse Laplacian of a path graph $P_{100}$. Use \texttt{Arpack.eigs} to find the two smallest eigenvalues. Verify the smallest is near zero. \emph{Hint:} \texttt{eigs(L; nev=2, which=:SM)}.
+
+\paragraph{Exercise 9: Recursive halving.}
+Write a recursive function that takes a sorted vector and a number $p = 2^l$ and returns $p$ roughly equal-sized segments. Test with \texttt{collect(1:16)} and $p = 4$. \emph{Hint:} the base case is $p = 1$; the recursive case splits at the midpoint.
+
+\paragraph{Exercise 10: Subgraph extraction.}
+Given a $6 \times 6$ sparse adjacency matrix and a subset $S = [2, 4, 6]$, extract the subgraph \texttt{A[S, S]}. Verify the result is $3 \times 3$. Check that edges in the subgraph correspond to edges in the original graph. \emph{Hint:} if vertex~2 and vertex~4 are connected in the original, they should appear connected in the subgraph (but as local indices~1 and~2).
+
+\end{document}

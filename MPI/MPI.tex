@@ -1,0 +1,1913 @@
+\documentclass[11pt, a4paper]{article}
+
+% --- PREAMBLE ---
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[margin=1.5in]{geometry}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{graphicx}
+\usepackage{hyperref}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning}
+\usetikzlibrary{decorations.pathreplacing}
+\usepackage{float}
+\usepackage{mdframed}
+\usepackage{palatino}
+\usepackage{mathpazo}
+% \usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+
+\definecolor{codegreen}{rgb}{0,0.6,0}
+\definecolor{codegray}{rgb}{0.5,0.5,0.5}
+\definecolor{codepurple}{rgb}{0.58,0,0.82}
+\definecolor{backcolour}{rgb}{0.95,0.95,0.95}
+
+\lstdefinestyle{mystyle}{
+    backgroundcolor=\color{backcolour},
+    commentstyle=\color{codegreen},
+    keywordstyle=\color{magenta},
+    numberstyle=\tiny\color{codegray},
+    stringstyle=\color{codepurple},
+    basicstyle=\ttfamily\footnotesize,
+    breakatwhitespace=false,
+    breaklines=true,
+    captionpos=b,
+    keepspaces=true,
+    numbers=left,
+    numbersep=5pt,
+    showspaces=false,
+    showstringspaces=false,
+    showtabs=false,
+    tabsize=2,
+    language=C,
+    morekeywords={MPI_Init, MPI_Finalize, MPI_Comm_rank, MPI_Comm_size,
+      MPI_Send, MPI_Recv, MPI_Isend, MPI_Irecv, MPI_Wait, MPI_Waitall,
+      MPI_Test, MPI_Bcast, MPI_Scatter, MPI_Gather, MPI_Allgather,
+      MPI_Reduce, MPI_Allreduce, MPI_Barrier, MPI_Sendrecv,
+      MPI_Cart_create, MPI_Cart_coords, MPI_Cart_rank, MPI_Cart_shift,
+      MPI_Comm_split, MPI_Comm_dup, MPI_Comm_free, MPI_Comm_create,
+      MPI_Type_vector, MPI_Type_contiguous, MPI_Type_commit, MPI_Type_free,
+      MPI_Type_create_struct, MPI_Dims_create,
+      MPI_Win_create, MPI_Win_free, MPI_Put, MPI_Get, MPI_Accumulate,
+      MPI_Win_fence, MPI_Win_lock, MPI_Win_unlock,
+      MPI_File_open, MPI_File_close, MPI_File_read_at, MPI_File_write_at,
+      MPI_File_set_view, MPI_File_read_at_all, MPI_File_write_at_all,
+      MPI_Scan, MPI_Exscan, MPI_Alltoall, MPI_Alltoallv,
+      MPI_Reduce_scatter, MPI_Op_create, MPI_Op_free,
+      MPI_Ssend, MPI_Bsend, MPI_Rsend, MPI_Issend,
+      MPI_Group_incl, MPI_Wtime,
+      MPI_Win_start, MPI_Win_complete, MPI_Win_post, MPI_Win_wait,
+      MPI_COMM_WORLD, MPI_STATUS_IGNORE, MPI_STATUSES_IGNORE,
+      MPI_INT, MPI_DOUBLE, MPI_FLOAT, MPI_CHAR, MPI_BYTE,
+      MPI_SUM, MPI_MAX, MPI_MIN, MPI_PROD,
+      MPI_Request, MPI_Status, MPI_Comm, MPI_Datatype, MPI_Op, MPI_Win,
+      MPI_File, MPI_Offset, MPI_Info, MPI_Group, MPI_Aint,
+      MPI_ANY_SOURCE, MPI_ANY_TAG, MPI_IN_PLACE,
+      MPI_MODE_RDONLY, MPI_MODE_WRONLY, MPI_MODE_CREATE,
+      MPI_INFO_NULL, MPI_ORDER_C},
+    morecomment=[l]{//},
+    morecomment=[s]{/*}{*/}
+}
+\lstset{style=mystyle}
+
+\lstdefinestyle{pythonstyle}{
+    backgroundcolor=\color{backcolour},
+    commentstyle=\color{codegreen},
+    keywordstyle=\color{magenta},
+    numberstyle=\tiny\color{codegray},
+    stringstyle=\color{codepurple},
+    basicstyle=\ttfamily\footnotesize,
+    breakatwhitespace=false,
+    breaklines=true,
+    captionpos=b,
+    keepspaces=true,
+    numbers=left,
+    numbersep=5pt,
+    showspaces=false,
+    showstringspaces=false,
+    showtabs=false,
+    tabsize=4,
+    language=Python,
+    morekeywords={as, with, True, False, None},
+}
+
+\usepackage{xspace}
+
+\tolerance=2000
+\emergencystretch=3em
+\hfuzz=0.5pt
+
+\title{\textbf{Distributed-Memory Parallel Programming with MPI}\\
+\large A Reference Textbook for High Performance Computing}
+\author{Professor Vectorex Gradiens}
+\date{HPC Lab --- FS 2026}
+
+\hypersetup{
+    colorlinks=true,
+    linkcolor=blue,
+    filecolor=magenta,
+    urlcolor=cyan,
+    pdftitle={MPI Reference Textbook for HPC},
+    pdfpagemode=FullScreen,
+}
+
+% --- DOCUMENT START ---
+\begin{document}
+
+\maketitle
+\tableofcontents
+\newpage
+
+%=============================================================================
+% PART 1 --- DISTRIBUTED MEMORY COMPUTING
+%=============================================================================
+\section{Distributed Memory Computing}\label{sec:distributed}
+
+\subsection{Von Neumann Architecture and Memory Hierarchy}\label{sec:vonneumann}
+
+Every modern processor follows the \emph{Von Neumann architecture}: a central processing unit (CPU) fetches instructions and data from a single memory space through a shared bus. The CPU contains an arithmetic-logic unit (ALU), a control unit, and registers. In practice, the latency gap between the CPU and main memory (DRAM) is bridged by a hierarchy of caches---small, fast SRAM buffers organized in levels (L1, L2, L3). The closer a cache is to the CPU, the faster (and smaller) it is. Typical access latencies are roughly 1~ns for L1, 3--10~ns for L2, 10--40~ns for L3, and 50--100~ns for main memory.
+
+This memory hierarchy has a profound impact on performance. Programs that exhibit \emph{spatial locality} (accessing nearby addresses) and \emph{temporal locality} (reusing recently accessed data) exploit the cache efficiently and run close to peak throughput. Programs that stride through memory irregularly suffer cache misses and are \emph{memory-bound}: their performance is limited by memory bandwidth rather than arithmetic throughput.
+
+\subsection{Shared vs.\ Distributed Memory Models}\label{sec:sharedvsdist}
+
+Parallel computers fall into two fundamental categories based on how processes access memory.
+
+In a \textbf{shared-memory} system, all processors (or cores) can directly read and write a common address space. Communication happens implicitly through shared variables. The dominant programming model is \emph{threading} (e.g., OpenMP, pthreads). The hardware must ensure \emph{cache coherence}: when one core modifies a cache line, all other caches holding copies of that line must be updated or invalidated. Modern multicore CPUs and ccNUMA (cache-coherent Non-Uniform Memory Access) machines are shared-memory systems.
+
+In a \textbf{distributed-memory} system, each process has its own private address space. No process can directly read or write another process's memory. All data exchange must happen explicitly through \emph{messages} sent over an interconnection network. The dominant programming model is \emph{message passing} (e.g., MPI).
+
+Figure~\ref{fig:shared_vs_dist} illustrates the two models.
+
+\begin{figure}[H]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[>=Stealth, every node/.style={font=\small}]
+  % --- Shared Memory ---
+  \node[font=\bfseries] at (3.75, 5.0) {Shared Memory};
+  % CPUs
+  \foreach \i/\lbl in {0/P0, 2.5/P1, 5.0/P2, 7.5/P3} {
+    \node[draw, fill=blue!20, minimum width=1.8cm, minimum height=0.8cm] (sp\lbl) at (\i, 3.5) {\texttt{\lbl}};
+  }
+  % Cache
+  \foreach \i/\lbl in {0/P0, 2.5/P1, 5.0/P2, 7.5/P3} {
+    \node[draw, fill=yellow!30, minimum width=1.8cm, minimum height=0.5cm] (sc\lbl) at (\i, 2.3) {\textrm{Cache}};
+    \draw[->] (sp\lbl) -- (sc\lbl);
+  }
+  % Shared bus
+  \draw[line width=2pt, blue!60] (-1.0, 1.3) -- (8.5, 1.3);
+  \node[font=\footnotesize, blue!60] at (9.5, 1.3) {\textrm{Bus}};
+  \foreach \i/\lbl in {0/P0, 2.5/P1, 5.0/P2, 7.5/P3} {
+    \draw[->] (sc\lbl) -- (\i, 1.3);
+  }
+  % Shared memory block
+  \node[draw, fill=green!20, minimum width=9cm, minimum height=0.8cm] at (3.75, 0.2) {\textrm{Shared Memory (DRAM)}};
+  \draw[->] (3.75, 1.3) -- (3.75, 0.6);
+
+  % --- Distributed Memory ---
+  \begin{scope}[xshift=13cm]
+  \node[font=\bfseries] at (3.75, 5.0) {Distributed Memory};
+  \foreach \i/\lbl in {0/P0, 2.5/P1, 5.0/P2, 7.5/P3} {
+    \node[draw, fill=blue!20, minimum width=1.8cm, minimum height=0.8cm] (dp\lbl) at (\i, 3.5) {\texttt{\lbl}};
+    \node[draw, fill=green!20, minimum width=1.8cm, minimum height=0.6cm] (dm\lbl) at (\i, 2.3) {\textrm{Memory}};
+    \node[draw, fill=orange!20, minimum width=1.8cm, minimum height=0.5cm] (dn\lbl) at (\i, 1.3) {\textrm{NI}};
+    \draw[->] (dp\lbl) -- (dm\lbl);
+    \draw[->] (dm\lbl) -- (dn\lbl);
+  }
+  % Network
+  \draw[line width=2pt, red!60] (-1.0, 0.2) -- (8.5, 0.2);
+  \node[font=\footnotesize, red!60] at (10.0, 0.2) {\textrm{Network}};
+  \foreach \i/\lbl in {0/P0, 2.5/P1, 5.0/P2, 7.5/P3} {
+    \draw[->] (dn\lbl) -- (\i, 0.2);
+  }
+  \end{scope}
+\end{tikzpicture}%
+}
+\caption{Shared memory (left): all processors access a common address space through a bus or crossbar. Distributed memory (right): each processor has private memory and a network interface (NI); communication is via explicit messages over the network.}
+\label{fig:shared_vs_dist}
+\end{figure}
+
+\subsection{The Distributed Memory Programming Paradigm}\label{sec:paradigm}
+
+In distributed-memory programming, each participant is a \emph{process} with its own address space, stack, and heap. There is no global shared state. Processes cooperate by \emph{sending} and \emph{receiving} messages. This model has several consequences:
+
+\begin{itemize}
+\item \textbf{All data is local.} A process cannot read another process's variables. If process~0 needs a value computed by process~1, process~1 must explicitly send it.
+\item \textbf{Synchronization is through communication.} Unlike shared-memory, there are no locks or atomic variables. A receive operation implicitly synchronizes with the matching send.
+\item \textbf{The programmer controls data distribution.} How the problem domain is partitioned across processes is a design decision that profoundly affects performance, load balance, and communication volume.
+\end{itemize}
+
+\subsection{Why MPI?}\label{sec:whympi}
+
+MPI, the \textbf{Message Passing Interface}, is a standardized specification for message-passing libraries. It is not a language or a compiler; it is a library API. Key design goals include:
+
+\begin{itemize}
+\item \textbf{Portability.} MPI programs can run on laptops, workstations, commodity clusters, and the largest supercomputers without source-code changes. The same program binary works whether processes share a node or are distributed across thousands of nodes.
+\item \textbf{Performance.} MPI implementations can exploit the fastest available communication hardware (InfiniBand, Slingshot, shared memory) transparently.
+\item \textbf{Expressiveness.} MPI provides point-to-point communication, collective operations, derived datatypes, virtual topologies, one-sided communication (RMA), and parallel I/O.
+\item \textbf{SPMD model.} The dominant usage pattern is \emph{Single Program, Multiple Data}: the same executable runs on every process, but each process uses its \emph{rank} (a unique integer identifier) to determine what work to do and with whom to communicate.
+\end{itemize}
+
+The current standard is MPI-4.0 (2021), but most HPC codes use features from MPI-1 and MPI-2. Widely used free implementations include OpenMPI and MPICH.
+
+\subsection{HPC Cluster Topology}\label{sec:cluster}
+
+A typical HPC cluster consists of many \emph{compute nodes} connected by a high-speed interconnect. Each node is a shared-memory multicore machine (often two sockets, each with many cores). The interconnect (e.g., InfiniBand, HPE Slingshot) provides low-latency, high-bandwidth communication between nodes. Figure~\ref{fig:cluster} shows a simplified topology.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[>=Stealth, every node/.style={font=\small}]
+  % Nodes
+  \foreach \i in {0,...,3} {
+    \node[draw, fill=blue!10, minimum width=3.0cm, minimum height=1.5cm, rounded corners=3pt]
+      (node\i) at (3.5*\i, 0) {};
+    \node[font=\footnotesize\bfseries] at (3.5*\i, 0.45) {\textrm{Node \i}};
+    % Two sockets per node
+    \node[draw, fill=orange!30, minimum width=1.0cm, minimum height=0.5cm, font=\tiny]
+      (s\i a) at (3.5*\i - 0.6, -0.2) {\textrm{Socket 0}};
+    \node[draw, fill=orange!30, minimum width=1.0cm, minimum height=0.5cm, font=\tiny]
+      (s\i b) at (3.5*\i + 0.6, -0.2) {\textrm{Socket 1}};
+  }
+  % Switch
+  \node[draw, fill=red!20, minimum width=14.0cm, minimum height=0.7cm, rounded corners=3pt]
+    (sw) at (5.25, -2.0) {\textrm{InfiniBand / Ethernet Switch}};
+  % Connections
+  \foreach \i in {0,...,3} {
+    \draw[<->, thick] (node\i.south) -- (3.5*\i, -1.65);
+  }
+  % Login node
+  \node[draw, fill=green!20, minimum width=2.5cm, minimum height=0.8cm, rounded corners=3pt]
+    (login) at (5.25, -3.5) {\textrm{Login / Head Node}};
+  \draw[<->, thick] (sw.south) -- (login.north);
+\end{tikzpicture}
+\caption{Simplified HPC cluster topology. Each compute node contains multiple sockets (processors), each with many cores sharing local DRAM. Nodes communicate through a high-speed switched network. A login node provides user access.}
+\label{fig:cluster}
+\end{figure}
+
+When running an MPI program, the runtime system (e.g., \texttt{mpirun} or \texttt{srun} under Slurm) launches one process per requested task. Processes on the same node communicate via shared-memory mechanisms; processes on different nodes communicate via the network. The programmer typically does not need to distinguish between these cases---the MPI library handles it transparently.
+
+%=============================================================================
+% PART 2 --- MPI FUNDAMENTALS
+%=============================================================================
+\section{MPI Fundamentals}\label{sec:fundamentals}
+
+\subsection{Execution Model: Ranks, Communicators, SPMD}\label{sec:execmodel}
+
+An MPI program starts multiple \emph{processes}, each running the same executable. Every process belongs to at least one \emph{communicator}---a group of processes that can exchange messages. The default communicator \texttt{MPI\_COMM\_WORLD} contains all processes launched by the MPI runtime.
+
+Within a communicator, each process is identified by a unique integer called its \textbf{rank}, ranging from~0 to $P-1$ where $P$ is the number of processes. The rank is the fundamental mechanism by which a process determines its role: which portion of data to work on, which neighbors to communicate with, and whether it is the ``root'' process (typically rank~0) that handles I/O.
+
+Figure~\ref{fig:comm_model} illustrates the relationship between processes, ranks, and the communicator.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[>=Stealth, every node/.style={font=\small}]
+  % Communicator box
+  \node[draw, dashed, thick, blue!60, minimum width=12cm, minimum height=3.0cm, rounded corners=5pt]
+    (comm) at (5.5, 0) {};
+  \node[font=\footnotesize\bfseries, blue!60] at (5.5, 1.9) {\texttt{MPI\_COMM\_WORLD}};
+  % Processes
+  \foreach \i in {0,...,5} {
+    \node[draw, fill=blue!20, circle, minimum size=1.2cm]
+      (p\i) at (1.0 + 1.9*\i, 0) {\texttt{Rank \i}};
+  }
+  % Arrows showing messages
+  \draw[->, thick, red!70, bend left=25] (p0) to node[midway, above, font=\tiny, fill=none, inner sep=2pt] {\textrm{msg}} (p1);
+  \draw[->, thick, red!70, bend left=25] (p3) to node[midway, below, font=\tiny, fill=none, inner sep=2pt] {\textrm{msg}} (p5);
+\end{tikzpicture}
+\caption{Six MPI processes (ranks 0--5) inside \texttt{MPI\_COMM\_WORLD}. Messages travel between specific rank pairs within the communicator.}
+\label{fig:comm_model}
+\end{figure}
+
+\subsection{Program Lifecycle}\label{sec:lifecycle}
+
+Every MPI program must call \texttt{MPI\_Init} before any other MPI function and \texttt{MPI\_Finalize} as the last MPI call. Between these two calls, processes query their identity with \texttt{MPI\_Comm\_rank} and the total number of processes with \texttt{MPI\_Comm\_size}.
+
+\begin{lstlisting}[caption={Minimal MPI program: Hello World.}, label={lst:hello}]
+#include <stdio.h>
+#include <mpi.h>
+
+int main(int argc, char **argv) {
+    int rank, size;
+    MPI_Init(&argc, &argv);
+    MPI_Comm_rank(MPI_COMM_WORLD, &rank);
+    MPI_Comm_size(MPI_COMM_WORLD, &size);
+    printf("Hello from rank %d of %d\n", rank, size);
+    MPI_Finalize();
+    return 0;
+}
+\end{lstlisting}
+
+Compile with \texttt{mpicc -o hello hello.c} and run with \texttt{mpirun -np 4 ./hello} (or \texttt{srun --ntasks=4 ./hello} under Slurm). The output order of the four lines is \emph{non-deterministic}---there is no implicit ordering among processes.
+
+\textbf{Key rules:}
+\begin{itemize}
+\item No MPI call may appear before \texttt{MPI\_Init} or after \texttt{MPI\_Finalize}.
+\item \texttt{MPI\_Init} must be called exactly once per process.
+\item After \texttt{MPI\_Finalize}, the process may still execute non-MPI code (e.g., cleanup), but no further MPI calls.
+\end{itemize}
+
+\subsection{Point-to-Point Communication: \texttt{MPI\_Send} and \texttt{MPI\_Recv}}\label{sec:sendrecv}
+
+Point-to-point communication involves exactly one sender and one receiver. A message is characterized by its \emph{envelope}---the tuple (source, destination, tag, communicator)---and its \emph{data} (a buffer of typed elements).
+
+\texttt{MPI\_Send} transmits \texttt{count} elements of type \texttt{datatype} from \texttt{buf} to the process with rank \texttt{dest} in communicator \texttt{comm}, labeled with integer \texttt{tag}:
+
+\begin{lstlisting}[caption={\texttt{MPI\_Send} prototype.}, label={lst:send_proto}]
+int MPI_Send(const void *buf, int count, MPI_Datatype datatype,
+             int dest, int tag, MPI_Comm comm);
+\end{lstlisting}
+
+\texttt{MPI\_Recv} receives a message matching the envelope (source, tag, comm) into \texttt{buf}. The \texttt{count} argument specifies the \emph{maximum} number of elements the buffer can hold; the actual number received may be smaller and can be queried from the \texttt{status} object.
+
+\begin{lstlisting}[caption={\texttt{MPI\_Recv} prototype.}, label={lst:recv_proto}]
+int MPI_Recv(void *buf, int count, MPI_Datatype datatype,
+             int source, int tag, MPI_Comm comm, MPI_Status *status);
+\end{lstlisting}
+
+Wildcards \texttt{MPI\_ANY\_SOURCE} and \texttt{MPI\_ANY\_TAG} can be used to accept a message from any sender or with any tag.
+
+\textbf{Blocking semantics.} \texttt{MPI\_Send} returns only when the send buffer can safely be reused (the data may have been copied to an internal buffer or transmitted). \texttt{MPI\_Recv} returns only when the data has arrived in the user buffer.
+
+\begin{lstlisting}[caption={Simple ping-pong between rank 0 and rank 1.}, label={lst:pingpong}]
+#include <stdio.h>
+#include <mpi.h>
+
+int main(int argc, char **argv) {
+    int rank;
+    double data = 0.0;
+    MPI_Init(&argc, &argv);
+    MPI_Comm_rank(MPI_COMM_WORLD, &rank);
+
+    if (rank == 0) {
+        data = 3.14;
+        MPI_Send(&data, 1, MPI_DOUBLE, 1, 0, MPI_COMM_WORLD);
+        printf("Rank 0 sent %f\n", data);
+    } else if (rank == 1) {
+        MPI_Recv(&data, 1, MPI_DOUBLE, 0, 0, MPI_COMM_WORLD,
+                 MPI_STATUS_IGNORE);
+        printf("Rank 1 received %f\n", data);
+    }
+
+    MPI_Finalize();
+    return 0;
+}
+\end{lstlisting}
+
+\subsection{Deadlock}\label{sec:deadlock}
+
+A \textbf{deadlock} occurs when two or more processes are each waiting for the other to complete a communication, so none can proceed. The classic scenario is when both processes call \texttt{MPI\_Send} to each other before posting a receive:
+
+\begin{lstlisting}[caption={Deadlock-prone code: both ranks send first.}, label={lst:deadlock}]
+/* DANGER: may deadlock if MPI_Send is synchronous */
+if (rank == 0) {
+    MPI_Send(buf_a, N, MPI_DOUBLE, 1, 0, MPI_COMM_WORLD);
+    MPI_Recv(buf_b, N, MPI_DOUBLE, 1, 0, MPI_COMM_WORLD,
+             MPI_STATUS_IGNORE);
+} else {
+    MPI_Send(buf_b, N, MPI_DOUBLE, 0, 0, MPI_COMM_WORLD);
+    MPI_Recv(buf_a, N, MPI_DOUBLE, 0, 0, MPI_COMM_WORLD,
+             MPI_STATUS_IGNORE);
+}
+\end{lstlisting}
+
+The MPI standard allows \texttt{MPI\_Send} to behave \emph{synchronously} (blocking until the receiver posts a matching receive). If both processes call \texttt{MPI\_Send} first, neither can reach \texttt{MPI\_Recv}, and both block forever. Even if the implementation buffers short messages (the \emph{eager protocol}), this code may deadlock for large~\texttt{N}.
+
+Figure~\ref{fig:deadlock} shows timelines for the deadlocked and corrected versions.
+
+\begin{figure}[H]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[>=Stealth, every node/.style={font=\small}]
+  % --- Deadlock ---
+  \node[font=\bfseries] at (3.5, 5.5) {\textrm{Deadlock}};
+  % Timelines
+  \draw[->, thick] (0, 5) -- (0, 0) node[below] {\textrm{time}};
+  \draw[->, thick] (7, 5) -- (7, 0) node[below] {\textrm{time}};
+  \node[font=\bfseries] at (0, 5.3) {\texttt{Rank 0}};
+  \node[font=\bfseries] at (7, 5.3) {\texttt{Rank 1}};
+  % Send blocks
+  \node[draw, fill=red!30, minimum width=2.5cm, minimum height=1.5cm] (s0) at (0, 3.5) {\texttt{Send}};
+  \node[draw, fill=red!30, minimum width=2.5cm, minimum height=1.5cm] (s1) at (7, 3.5) {\texttt{Send}};
+  % Recv blocks (never reached)
+  \node[draw, fill=gray!20, dashed, minimum width=2.5cm, minimum height=1.0cm] (r0) at (0, 1.5) {\texttt{Recv}};
+  \node[draw, fill=gray!20, dashed, minimum width=2.5cm, minimum height=1.0cm] (r1) at (7, 1.5) {\texttt{Recv}};
+  \node[font=\footnotesize, red] at (3.5, 4) {\textrm{Both blocked!}};
+  \draw[->, red, thick, dashed] (s0.east) -- (s1.west);
+  \draw[->, red, thick, dashed] (s1.west) -- (s0.east);
+
+  % --- Correct ---
+  \begin{scope}[xshift=11cm]
+  \node[font=\bfseries] at (3.5, 5.5) {\textrm{Correct (reordered)}};
+  \draw[->, thick] (0, 5) -- (0, 0) node[below] {\textrm{time}};
+  \draw[->, thick] (7, 5) -- (7, 0) node[below] {\textrm{time}};
+  \node[font=\bfseries] at (0, 5.3) {\texttt{Rank 0}};
+  \node[font=\bfseries] at (7, 5.3) {\texttt{Rank 1}};
+  % Rank 0: Send then Recv
+  \node[draw, fill=green!30, minimum width=2.5cm, minimum height=1.0cm] (cs0) at (0, 4.0) {\texttt{Send}};
+  \node[draw, fill=cyan!30, minimum width=2.5cm, minimum height=1.0cm] (cr0) at (0, 2.2) {\texttt{Recv}};
+  % Rank 1: Recv then Send
+  \node[draw, fill=cyan!30, minimum width=2.5cm, minimum height=1.0cm] (cr1) at (7, 4.0) {\texttt{Recv}};
+  \node[draw, fill=green!30, minimum width=2.5cm, minimum height=1.0cm] (cs1) at (7, 2.2) {\texttt{Send}};
+  % Arrows
+  \draw[->, thick, green!60!black] (cs0.east) to[bend left=15] (cr1.west);
+  \draw[->, thick, blue!60!black] (cs1.west) to[bend left=15] (cr0.east);
+  \end{scope}
+\end{tikzpicture}%
+}
+\caption{Left: deadlock---both processes call \texttt{MPI\_Send} first. Right: correct ordering---rank~0 sends first while rank~1 receives first, then they swap roles.}
+\label{fig:deadlock}
+\end{figure}
+
+\textbf{Solutions to deadlock:}
+\begin{enumerate}
+\item \textbf{Reorder sends and receives.} Have one process send first and the other receive first (as in the corrected version above). For ring-like patterns, alternate order on even/odd ranks.
+\item \textbf{Use \texttt{MPI\_Sendrecv}.} This single call performs a send and a receive simultaneously and is guaranteed deadlock-free:
+\begin{lstlisting}[caption={\texttt{MPI\_Sendrecv}: combined send and receive.}, label={lst:sendrecv}]
+int MPI_Sendrecv(const void *sendbuf, int sendcount,
+    MPI_Datatype sendtype, int dest, int sendtag,
+    void *recvbuf, int recvcount, MPI_Datatype recvtype,
+    int source, int recvtag, MPI_Comm comm, MPI_Status *status);
+\end{lstlisting}
+\item \textbf{Use nonblocking communication.} Post sends and receives simultaneously, then wait. This is the most flexible and scalable approach (see Section~\ref{sec:nonblocking}).
+\end{enumerate}
+
+\subsection{Nonblocking Communication}\label{sec:nonblocking}
+
+Nonblocking sends and receives return \emph{immediately}, before the communication completes. The call merely initiates the transfer and returns a \emph{request handle}. The program must later call \texttt{MPI\_Wait} (or \texttt{MPI\_Test}) on the handle to ensure completion. Until then, the send buffer must not be modified and the receive buffer must not be read.
+
+\begin{lstlisting}[caption={\texttt{MPI\_Isend} and \texttt{MPI\_Irecv} prototypes.}, label={lst:isend}]
+int MPI_Isend(const void *buf, int count, MPI_Datatype datatype,
+              int dest, int tag, MPI_Comm comm, MPI_Request *request);
+
+int MPI_Irecv(void *buf, int count, MPI_Datatype datatype,
+              int source, int tag, MPI_Comm comm, MPI_Request *request);
+\end{lstlisting}
+
+\begin{lstlisting}[caption={\texttt{MPI\_Wait} and \texttt{MPI\_Waitall} prototypes.}, label={lst:wait}]
+int MPI_Wait(MPI_Request *request, MPI_Status *status);
+
+int MPI_Waitall(int count, MPI_Request requests[],
+                MPI_Status statuses[]);
+\end{lstlisting}
+
+\texttt{MPI\_Test} is the non-blocking equivalent: it checks whether a request has completed without blocking.
+
+\begin{lstlisting}[caption={Deadlock-free exchange using nonblocking communication.}, label={lst:nonblock_exchange}]
+double send_buf, recv_buf;
+MPI_Request reqs[2];
+
+/* Post both operations simultaneously */
+MPI_Irecv(&recv_buf, 1, MPI_DOUBLE, partner, 0,
+           MPI_COMM_WORLD, &reqs[0]);
+MPI_Isend(&send_buf, 1, MPI_DOUBLE, partner, 0,
+           MPI_COMM_WORLD, &reqs[1]);
+
+/* Optionally do computation here while comm proceeds */
+
+MPI_Waitall(2, reqs, MPI_STATUSES_IGNORE);
+/* Now recv_buf is valid and send_buf can be reused */
+\end{lstlisting}
+
+The key advantages of nonblocking communication:
+\begin{enumerate}
+\item \textbf{Deadlock prevention.} Since \texttt{MPI\_Isend}/\texttt{MPI\_Irecv} return immediately, both sides can post all their operations before waiting.
+\item \textbf{Overlap of communication and computation.} Between posting the nonblocking calls and calling \texttt{MPI\_Waitall}, the process can execute useful work---provided the MPI implementation supports asynchronous progress.
+\item \textbf{Multiple outstanding requests.} A process can have many pending sends and receives, and the MPI library can service them in an optimal order.
+\end{enumerate}
+
+Figure~\ref{fig:overlap} illustrates the overlap pattern.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[>=Stealth, every node/.style={font=\small}]
+  \draw[->, thick] (0,0) -- (14,0) node[right] {\textrm{time}};
+  % Isend/Irecv
+  \node[draw, fill=orange!30, minimum width=1.5cm, minimum height=0.8cm] at (1.0, 1.0) {\texttt{Isend}};
+  \node[draw, fill=orange!30, minimum width=1.5cm, minimum height=0.8cm] at (2.8, 1.0) {\texttt{Irecv}};
+  % Computation
+  \node[draw, fill=green!30, minimum width=5.0cm, minimum height=0.8cm] at (6.5, 1.0) {\textrm{Computation}};
+  % Wait
+  \node[draw, fill=red!30, minimum width=1.8cm, minimum height=0.8cm] at (10.5, 1.0) {\texttt{Waitall}};
+  % Use data
+  \node[draw, fill=cyan!30, minimum width=2.0cm, minimum height=0.8cm] at (12.5, 1.0) {\textrm{Use data}};
+  % Communication bar
+  \draw[thick, blue, decorate, decoration={brace, amplitude=5pt, mirror}]
+    (0.25, -0.3) -- (10.5, -0.3) node[midway, below=8pt, font=\footnotesize] {\textrm{Communication may proceed in background}};
+\end{tikzpicture}
+\caption{Overlap pattern: post nonblocking operations, do local computation, then wait. If the MPI implementation supports asynchronous progress, the data transfer happens concurrently with computation.}
+\label{fig:overlap}
+\end{figure}
+
+\subsection{Persistent Requests}\label{sec:persistent}
+
+When a communication pattern repeats many times with the same arguments (e.g., halo exchange in an iterative solver), \emph{persistent requests} avoid the overhead of re-specifying the arguments on every iteration. They are created once, started with \texttt{MPI\_Start} or \texttt{MPI\_Startall}, waited on, and can be restarted.
+
+\begin{lstlisting}[caption={Persistent send/recv example.}, label={lst:persistent}]
+MPI_Request req;
+/* Create once (does NOT start transfer) */
+MPI_Send_init(buf, count, MPI_DOUBLE, dest, tag, comm, &req);
+
+for (int iter = 0; iter < NITER; iter++) {
+    /* Fill buf ... */
+    MPI_Start(&req);      /* Start the send */
+    MPI_Wait(&req, MPI_STATUS_IGNORE);  /* Wait for completion */
+}
+MPI_Request_free(&req);   /* Free when done */
+\end{lstlisting}
+
+\subsection{Send Modes}\label{sec:sendmodes}
+
+MPI defines four send modes, each with different guarantees:
+
+\begin{enumerate}
+\item \textbf{Standard send} (\texttt{MPI\_Send}): The implementation decides whether to buffer the message. May or may not block until a matching receive is posted.
+\item \textbf{Buffered send} (\texttt{MPI\_Bsend}): Returns immediately; the message is copied to a user-provided buffer (attached via \texttt{MPI\_Buffer\_attach}). Always local.
+\item \textbf{Synchronous send} (\texttt{MPI\_Ssend}): Returns only after the matching receive has been posted. Guarantees a handshake. Useful for debugging deadlocks.
+\item \textbf{Ready send} (\texttt{MPI\_Rsend}): The programmer \emph{guarantees} that a matching receive is already posted. May be faster, but is erroneous if the guarantee is violated.
+\end{enumerate}
+
+Nonblocking variants exist for all modes: \texttt{MPI\_Ibsend}, \texttt{MPI\_Issend}, \texttt{MPI\_Irsend}.
+
+In practice, \texttt{MPI\_Send} and \texttt{MPI\_Isend} cover the vast majority of use cases. Use \texttt{MPI\_Ssend} to detect potential deadlocks (it makes synchronous behavior explicit and deterministic).
+
+\subsection{MPI Datatypes}\label{sec:datatypes}
+
+MPI datatypes describe the layout of data in memory. Basic types correspond to C types (\texttt{MPI\_INT} $\leftrightarrow$ \texttt{int}, \texttt{MPI\_DOUBLE} $\leftrightarrow$ \texttt{double}, etc.). For non-contiguous data, MPI provides \emph{derived datatypes}:
+
+\subsubsection{\texttt{MPI\_Type\_contiguous}}
+
+Creates a type representing \texttt{count} consecutive elements of an existing type:
+
+\begin{lstlisting}[caption={\texttt{MPI\_Type\_contiguous} example.}, label={lst:typecontig}]
+MPI_Datatype row_type;
+/* 10 consecutive doubles */
+MPI_Type_contiguous(10, MPI_DOUBLE, &row_type);
+MPI_Type_commit(&row_type);
+/* Send 1 element of row_type = 10 doubles */
+MPI_Send(buf, 1, row_type, dest, tag, comm);
+MPI_Type_free(&row_type);
+\end{lstlisting}
+
+\subsubsection{\texttt{MPI\_Type\_vector}}\label{sec:typevector}
+
+Creates a type for data with a regular stride. This is essential for sending non-contiguous data such as columns of a row-major matrix.
+
+\begin{lstlisting}[caption={\texttt{MPI\_Type\_vector}: sending a column of a 2D array.}, label={lst:typevector}]
+int MPI_Type_vector(int count,         /* # of blocks */
+                    int blocklength,    /* elements per block */
+                    int stride,         /* elements between block starts */
+                    MPI_Datatype oldtype,
+                    MPI_Datatype *newtype);
+\end{lstlisting}
+
+\textbf{Example:} A 2D array stored in row-major order (\texttt{double A[nrows][ncols]}) has columns that are non-contiguous. To send column~$j$, we need \texttt{nrows} blocks of 1~element, separated by a stride of \texttt{ncols} elements:
+
+\begin{lstlisting}[caption={Sending a matrix column with \texttt{MPI\_Type\_vector}.}, label={lst:sendcol}]
+#define NROWS 8
+#define NCOLS 6
+double A[NROWS][NCOLS];
+MPI_Datatype col_type;
+
+/* count=NROWS blocks, blocklength=1, stride=NCOLS */
+MPI_Type_vector(NROWS, 1, NCOLS, MPI_DOUBLE, &col_type);
+MPI_Type_commit(&col_type);
+
+/* Send column 0 (starts at A[0][0]) */
+MPI_Send(&A[0][0], 1, col_type, dest, tag, comm);
+
+MPI_Type_free(&col_type);
+\end{lstlisting}
+
+This pattern is directly relevant to ghost-cell exchange on 2D grids: row boundaries are contiguous in memory and can be sent with a simple \texttt{MPI\_Send} of \texttt{ncols} doubles, but column boundaries require \texttt{MPI\_Type\_vector}.
+
+\subsubsection{\texttt{MPI\_Type\_create\_struct}}
+
+For heterogeneous data (different types at different offsets), use \texttt{MPI\_Type\_create\_struct}. This requires specifying block lengths, displacements (in bytes), and types for each member:
+
+\begin{lstlisting}[caption={Derived type for a C struct.}, label={lst:typestruct}]
+typedef struct { int id; double x, y; } Particle;
+
+Particle p;
+int blocklens[2]      = {1, 2};
+MPI_Datatype types[2] = {MPI_INT, MPI_DOUBLE};
+MPI_Aint disps[2];
+MPI_Aint base;
+MPI_Get_address(&p,    &base);
+MPI_Get_address(&p.id, &disps[0]); disps[0] -= base;
+MPI_Get_address(&p.x,  &disps[1]); disps[1] -= base;
+
+MPI_Datatype particle_type;
+MPI_Type_create_struct(2, blocklens, disps, types, &particle_type);
+MPI_Type_commit(&particle_type);
+
+MPI_Send(&p, 1, particle_type, dest, tag, comm);
+MPI_Type_free(&particle_type);
+\end{lstlisting}
+
+\textbf{Important:} Every derived type must be \emph{committed} with \texttt{MPI\_Type\_commit} before use and \emph{freed} with \texttt{MPI\_Type\_free} when no longer needed.
+
+%=============================================================================
+% PART 3 --- COLLECTIVE COMMUNICATION
+%=============================================================================
+\section{Collective Communication}\label{sec:collectives}
+
+Collective operations involve \emph{all} processes in a communicator. They are simpler, less error-prone, and typically more efficient than equivalent point-to-point implementations. MPI can exploit knowledge of the network topology (e.g., tree-based reductions) to minimize latency.
+
+\textbf{Rules:}
+\begin{itemize}
+\item All processes in the communicator must call the same collective.
+\item Collectives must be called in the same order on all processes.
+\item A collective call cannot be mixed with point-to-point operations to achieve the same effect (e.g., a send cannot match a collective receive).
+\item Collectives \emph{may} synchronize, but are not required to (except \texttt{MPI\_Barrier}).
+\end{itemize}
+
+\subsection{Taxonomy of Collective Operations}\label{sec:coll_taxonomy}
+
+Figure~\ref{fig:collectives} provides a visual overview of the most important collectives.
+
+\begin{figure}[H]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[>=Stealth, every node/.style={font=\footnotesize},
+  box/.style={draw, fill=#1, minimum width=1.0cm, minimum height=0.4cm},
+  box/.default=blue!20]
+
+  % --- Bcast ---
+  \node[font=\small\bfseries] at (0, 0) {\texttt{Bcast}};
+  \node[box=red!30] (b0) at (-1.0, -0.8) {A};
+  \node[box=gray!20] at (-1.0, -1.4) {};
+  \node[box=gray!20] at (-1.0, -2.0) {};
+  \draw[->, thick] (-0.3, -1.4) -- (0.5, -1.4);
+  \node[box=red!30] at (1.2, -0.8) {A};
+  \node[box=red!30] at (1.2, -1.4) {A};
+  \node[box=red!30] at (1.2, -2.0) {A};
+
+  % --- Scatter ---
+  \begin{scope}[xshift=4.5cm]
+  \node[font=\small\bfseries] at (0, 0) {\texttt{Scatter}};
+  \node[box=red!30] at (-1.0, -0.8) {A};
+  \node[box=green!30] at (-0.0, -0.8) {B};
+  \node[box=blue!30] at (1.0, -0.8) {C};
+  \node[box=gray!20] at (0.0, -1.4) {};
+  \node[box=gray!20] at (0.0, -2.0) {};
+  \draw[->, thick] (0.0, -1.0) -- (0.0, -1.2);
+  \node[box=red!30] at (-1.0, -2.6) {A};
+  \node[box=green!30] at (0.0, -2.6) {B};
+  \node[box=blue!30] at (1.0, -2.6) {C};
+  \node[font=\tiny] at (-1.0, -3.0) {P0};
+  \node[font=\tiny] at (0.0, -3.0) {P1};
+  \node[font=\tiny] at (1.0, -3.0) {P2};
+  \end{scope}
+
+  % --- Gather ---
+  \begin{scope}[xshift=9.0cm]
+  \node[font=\small\bfseries] at (0, 0) {\texttt{Gather}};
+  \node[box=red!30] at (-1.0, -0.8) {A};
+  \node[box=green!30] at (0.0, -0.8) {B};
+  \node[box=blue!30] at (1.0, -0.8) {C};
+  \node[font=\tiny] at (-1.0, -1.2) {P0};
+  \node[font=\tiny] at (0.0, -1.2) {P1};
+  \node[font=\tiny] at (1.0, -1.2) {P2};
+  \draw[->, thick] (0.0, -1.4) -- (0.0, -1.8);
+  \node[box=red!30] at (-1.0, -2.2) {A};
+  \node[box=green!30] at (0.0, -2.2) {B};
+  \node[box=blue!30] at (1.0, -2.2) {C};
+  \node[font=\tiny] at (0.0, -2.7) {\textrm{root only}};
+  \end{scope}
+
+  % --- Reduce ---
+  \begin{scope}[xshift=13.5cm]
+  \node[font=\small\bfseries] at (0, 0) {\texttt{Reduce}};
+  \node[box=red!30] at (-1.0, -0.8) {a};
+  \node[box=green!30] at (0.0, -0.8) {b};
+  \node[box=blue!30] at (1.0, -0.8) {c};
+  \node[font=\tiny] at (-1.0, -1.2) {P0};
+  \node[font=\tiny] at (0.0, -1.2) {P1};
+  \node[font=\tiny] at (1.0, -1.2) {P2};
+  \draw[->, thick] (0.0, -1.4) -- (0.0, -1.8);
+  \node[box=orange!40, minimum width=2.0cm] at (0.0, -2.2) {a$\oplus$b$\oplus$c};
+  \node[font=\tiny] at (0.0, -2.7) {\textrm{root only}};
+  \end{scope}
+
+  % --- Allreduce ---
+  \begin{scope}[xshift=18.0cm]
+  \node[font=\small\bfseries] at (0, 0) {\texttt{Allreduce}};
+  \node[box=red!30] at (-1.2, -0.8) {a};
+  \node[box=green!30] at (0.0, -0.8) {b};
+  \node[box=blue!30] at (1.2, -0.8) {c};
+  \draw[->, thick] (0.0, -1.2) -- (0.0, -1.6);
+  \node[box=orange!40] at (-1.2, -2.0) {a$\oplus$b$\oplus$c};
+  \node[box=orange!40] at (0.0, -2.0) {a$\oplus$b$\oplus$c};
+  \node[box=orange!40] at (1.2, -2.0) {a$\oplus$b$\oplus$c};
+  \node[font=\tiny] at (0.0, -2.5) {\textrm{all ranks}};
+  \end{scope}
+
+  % --- Allgather ---
+  \begin{scope}[xshift=22.5cm]
+  \node[font=\small\bfseries] at (0, 0) {\texttt{Allgather}};
+  \node[box=red!30] at (-1.0, -0.8) {A};
+  \node[box=green!30] at (0.0, -0.8) {B};
+  \node[box=blue!30] at (1.0, -0.8) {C};
+  \draw[->, thick] (0.0, -1.2) -- (0.0, -1.6);
+  \foreach \y in {-2.0, -2.6, -3.2} {
+    \node[box=red!30] at (-1.0, \y) {A};
+    \node[box=green!30] at (0.0, \y) {B};
+    \node[box=blue!30] at (1.0, \y) {C};
+  }
+  \node[font=\tiny] at (0.0, -3.6) {\textrm{all ranks}};
+  \end{scope}
+\end{tikzpicture}%
+}
+\caption{Taxonomy of key MPI collective operations. Rows represent processes, colored blocks represent data chunks, $\oplus$ denotes a reduction operation.}
+\label{fig:collectives}
+\end{figure}
+
+\subsection{\texttt{MPI\_Bcast}}\label{sec:bcast}
+
+Broadcasts data from the root process to all others in the communicator:
+
+\begin{lstlisting}[caption={\texttt{MPI\_Bcast} example.}, label={lst:bcast}]
+int MPI_Bcast(void *buf, int count, MPI_Datatype datatype,
+              int root, MPI_Comm comm);
+\end{lstlisting}
+
+On the root, \texttt{buf} is the send buffer; on all other ranks, it is the receive buffer:
+
+\begin{lstlisting}[caption={Broadcasting parameters from rank 0.}, label={lst:bcast_ex}]
+int N = 0;
+if (rank == 0) {
+    N = 1000;  /* Root reads/computes this */
+}
+MPI_Bcast(&N, 1, MPI_INT, 0, MPI_COMM_WORLD);
+/* Now all ranks have N == 1000 */
+\end{lstlisting}
+
+\subsection{\texttt{MPI\_Scatter} and \texttt{MPI\_Gather}}\label{sec:scattergather}
+
+\texttt{MPI\_Scatter} distributes equal-sized chunks of the root's send buffer to all processes. \texttt{MPI\_Gather} does the reverse: it collects equal-sized chunks from all processes into the root's receive buffer, concatenated in rank order.
+
+\begin{lstlisting}[caption={\texttt{MPI\_Scatter} and \texttt{MPI\_Gather} prototypes.}, label={lst:sg_proto}]
+int MPI_Scatter(const void *sendbuf, int sendcount,
+    MPI_Datatype sendtype, void *recvbuf, int recvcount,
+    MPI_Datatype recvtype, int root, MPI_Comm comm);
+
+int MPI_Gather(const void *sendbuf, int sendcount,
+    MPI_Datatype sendtype, void *recvbuf, int recvcount,
+    MPI_Datatype recvtype, int root, MPI_Comm comm);
+\end{lstlisting}
+
+\begin{lstlisting}[caption={Scatter/Gather example: distribute and collect arrays.}, label={lst:sg_ex}]
+int size;
+MPI_Comm_size(MPI_COMM_WORLD, &size);
+int local_n = N / size;
+
+double *global = NULL;
+if (rank == 0) global = malloc(N * sizeof(double));
+double *local = malloc(local_n * sizeof(double));
+
+/* Scatter: root distributes N/size elements to each rank */
+MPI_Scatter(global, local_n, MPI_DOUBLE,
+            local,  local_n, MPI_DOUBLE, 0, MPI_COMM_WORLD);
+
+/* Each rank processes local[] ... */
+
+/* Gather: root collects results */
+MPI_Gather(local,  local_n, MPI_DOUBLE,
+           global, local_n, MPI_DOUBLE, 0, MPI_COMM_WORLD);
+\end{lstlisting}
+
+\texttt{MPI\_Allgather} is equivalent to a gather followed by a broadcast: every process gets the full concatenated result.
+
+\subsection{\texttt{MPI\_Reduce} and \texttt{MPI\_Allreduce}}\label{sec:reduce}
+
+\texttt{MPI\_Reduce} combines values from all processes element-wise using an operator and stores the result on the root. \texttt{MPI\_Allreduce} does the same but stores the result on \emph{all} processes.
+
+\begin{lstlisting}[caption={\texttt{MPI\_Reduce} and \texttt{MPI\_Allreduce} prototypes.}, label={lst:reduce_proto}]
+int MPI_Reduce(const void *sendbuf, void *recvbuf, int count,
+    MPI_Datatype datatype, MPI_Op op, int root, MPI_Comm comm);
+
+int MPI_Allreduce(const void *sendbuf, void *recvbuf, int count,
+    MPI_Datatype datatype, MPI_Op op, MPI_Comm comm);
+\end{lstlisting}
+
+Built-in operators include \texttt{MPI\_SUM}, \texttt{MPI\_MAX}, \texttt{MPI\_MIN}, \texttt{MPI\_PROD}.
+
+\begin{lstlisting}[caption={Computing a global sum with \texttt{MPI\_Allreduce}.}, label={lst:allreduce_ex}]
+double local_sum = compute_partial_sum(rank, size);
+double global_sum;
+MPI_Allreduce(&local_sum, &global_sum, 1, MPI_DOUBLE,
+              MPI_SUM, MPI_COMM_WORLD);
+/* Now global_sum is available on ALL ranks */
+\end{lstlisting}
+
+\texttt{MPI\_Allreduce} is one of the most frequently used collectives. It is essential whenever every process needs the result of a global operation---for example, computing a global norm in an iterative solver, or checking a convergence criterion.
+
+A well-optimized \texttt{MPI\_Allreduce} uses a ``butterfly'' or recursive-halving algorithm with $O(\log P)$ steps, whereas a naive reduce-then-broadcast approach takes $O(P)$.
+
+\subsection{\texttt{MPI\_Scan} and \texttt{MPI\_Exscan}}\label{sec:scan}
+
+\texttt{MPI\_Scan} computes a prefix (inclusive) reduction. Process $i$ receives the reduction of values from ranks $0$ through $i$. \texttt{MPI\_Exscan} is the exclusive version: process $i$ receives the reduction of values from ranks $0$ through $i-1$ (process~0 receives an undefined value).
+
+\begin{lstlisting}[caption={\texttt{MPI\_Scan} example: prefix sum.}, label={lst:scan}]
+int local_count = /* some per-rank count */;
+int prefix_sum;
+MPI_Scan(&local_count, &prefix_sum, 1, MPI_INT,
+         MPI_SUM, MPI_COMM_WORLD);
+/* prefix_sum on rank i = sum of local_count on ranks 0..i */
+\end{lstlisting}
+
+This is useful for computing global offsets, e.g., to determine where each process should write its data in a shared file.
+
+\subsection{\texttt{MPI\_Barrier}}\label{sec:barrier}
+
+\texttt{MPI\_Barrier} synchronizes all processes: no process returns until all have entered the barrier.
+
+\begin{lstlisting}[caption={\texttt{MPI\_Barrier} usage.}, label={lst:barrier}]
+MPI_Barrier(MPI_COMM_WORLD);
+\end{lstlisting}
+
+\textbf{Warning:} Barriers are often overused. They add synchronization overhead and eliminate any potential overlap. Use them only when truly necessary (e.g., ensuring all processes have finished I/O before proceeding). Most collective operations already provide the necessary synchronization implicitly.
+
+\subsection{\texttt{MPI\_Alltoall}}\label{sec:alltoall}
+
+\texttt{MPI\_Alltoall} performs a ``total exchange'': each process sends a distinct block of data to every other process. It can be thought of as a generalized transpose. \texttt{MPI\_Alltoallv} allows variable-sized blocks.
+
+\begin{lstlisting}[caption={\texttt{MPI\_Alltoall} prototype.}, label={lst:alltoall}]
+int MPI_Alltoall(const void *sendbuf, int sendcount,
+    MPI_Datatype sendtype, void *recvbuf, int recvcount,
+    MPI_Datatype recvtype, MPI_Comm comm);
+\end{lstlisting}
+
+\subsection{Reduction Operations}\label{sec:reduction_ops}
+
+Beyond built-in operators, MPI allows user-defined reduction operations via \texttt{MPI\_Op\_create}:
+
+\begin{lstlisting}[caption={User-defined reduction operation.}, label={lst:opcreate}]
+void my_sum(void *in, void *inout, int *len, MPI_Datatype *dt) {
+    double *a = (double *)in;
+    double *b = (double *)inout;
+    for (int i = 0; i < *len; i++)
+        b[i] += a[i];
+}
+
+MPI_Op my_op;
+MPI_Op_create(my_sum, 1 /* commutative */, &my_op);
+MPI_Reduce(sendbuf, recvbuf, count, MPI_DOUBLE, my_op, 0, comm);
+MPI_Op_free(&my_op);
+\end{lstlisting}
+
+\subsection{When to Prefer Collectives}\label{sec:prefer_coll}
+
+Collectives should be preferred over point-to-point emulations for several reasons: (1)~the MPI library can use topology-aware algorithms (trees, butterflies) that minimize latency; (2)~the implementation can pipeline and batch messages internally; (3)~the code is simpler and less error-prone. For example, accumulating partial results on rank~0 via a loop of \texttt{MPI\_Recv} calls gives $O(P)$ communication time, whereas \texttt{MPI\_Reduce} typically achieves $O(\log P)$.
+
+%=============================================================================
+% PART 4 --- COMMUNICATORS AND PROCESS TOPOLOGIES
+%=============================================================================
+\section{Communicators and Process Topologies}\label{sec:topologies}
+
+\subsection{Communicator Duplication and Splitting}\label{sec:commsplit}
+
+\texttt{MPI\_Comm\_dup} creates a new communicator with the same group of processes but a separate communication context (tags and messages in one communicator cannot interfere with another):
+
+\begin{lstlisting}[caption={\texttt{MPI\_Comm\_dup} example.}, label={lst:commdup}]
+MPI_Comm my_comm;
+MPI_Comm_dup(MPI_COMM_WORLD, &my_comm);
+/* Use my_comm for library calls to avoid tag conflicts */
+MPI_Comm_free(&my_comm);
+\end{lstlisting}
+
+\texttt{MPI\_Comm\_split} partitions the processes of a communicator into disjoint subgroups based on a \texttt{color} parameter. Processes with the same color end up in the same new communicator:
+
+\begin{lstlisting}[caption={\texttt{MPI\_Comm\_split}: split into two groups.}, label={lst:commsplit}]
+int color = rank % 2;  /* 0 for even ranks, 1 for odd */
+MPI_Comm row_comm;
+MPI_Comm_split(MPI_COMM_WORLD, color, rank, &row_comm);
+/* row_comm now contains only even (or only odd) ranks */
+MPI_Comm_free(&row_comm);
+\end{lstlisting}
+
+\subsection{Groups}\label{sec:groups}
+
+For fine-grained control, you can extract the group from a communicator, create a subgroup, and build a new communicator:
+
+\begin{lstlisting}[caption={Creating a communicator from a group.}, label={lst:group}]
+MPI_Group world_group, sub_group;
+MPI_Comm_group(MPI_COMM_WORLD, &world_group);
+
+int ranks_to_include[] = {0, 2, 4};
+MPI_Group_incl(world_group, 3, ranks_to_include, &sub_group);
+
+MPI_Comm sub_comm;
+MPI_Comm_create(MPI_COMM_WORLD, sub_group, &sub_comm);
+
+if (sub_comm != MPI_COMM_NULL) {
+    /* Only ranks 0, 2, 4 are here */
+    MPI_Comm_free(&sub_comm);
+}
+MPI_Group_free(&sub_group);
+MPI_Group_free(&world_group);
+\end{lstlisting}
+
+\subsection{Cartesian Topologies}\label{sec:cartesian}
+
+For grid-based problems (e.g., finite differences, stencil computations), MPI provides \emph{Cartesian topologies}: a virtual mapping of ranks onto a multidimensional grid.
+
+\subsubsection{\texttt{MPI\_Cart\_create}}
+
+\begin{lstlisting}[caption={\texttt{MPI\_Cart\_create}: creating a 2D Cartesian communicator.}, label={lst:cartcreate}]
+int MPI_Cart_create(MPI_Comm comm_old, int ndims,
+    const int dims[], const int periods[], int reorder,
+    MPI_Comm *comm_cart);
+\end{lstlisting}
+
+Parameters:
+\begin{itemize}
+\item \texttt{ndims}: number of dimensions (e.g., 2 for a 2D grid).
+\item \texttt{dims[]}: number of processes in each dimension. Use \texttt{MPI\_Dims\_create} to compute a balanced decomposition.
+\item \texttt{periods[]}: whether each dimension is periodic (wrap-around). \texttt{periods[i]=1} means the grid wraps in dimension~$i$.
+\item \texttt{reorder}: if nonzero, MPI may reorder ranks for better locality.
+\end{itemize}
+
+\begin{lstlisting}[caption={Complete 2D Cartesian setup with periodic boundaries.}, label={lst:cart2d}]
+int dims[2] = {0, 0};
+MPI_Dims_create(size, 2, dims);  /* Let MPI choose dims */
+
+int periods[2] = {1, 1};  /* Periodic in both dimensions */
+MPI_Comm cart_comm;
+MPI_Cart_create(MPI_COMM_WORLD, 2, dims, periods, 1, &cart_comm);
+
+/* Get my Cartesian coordinates */
+int my_coords[2];
+MPI_Cart_coords(cart_comm, rank, 2, my_coords);
+
+printf("Rank %d -> coords (%d, %d)\n",
+       rank, my_coords[0], my_coords[1]);
+\end{lstlisting}
+
+\subsubsection{\texttt{MPI\_Cart\_shift}: Finding Neighbors}\label{sec:cartshift}
+
+\texttt{MPI\_Cart\_shift} returns the ranks of the two neighbors along a given dimension:
+
+\begin{lstlisting}[caption={\texttt{MPI\_Cart\_shift}: finding north/south/east/west neighbors.}, label={lst:cartshift}]
+int MPI_Cart_shift(MPI_Comm comm, int direction,
+                   int disp, int *rank_source, int *rank_dest);
+\end{lstlisting}
+
+For a 2D grid: \texttt{direction=0} shifts along dimension~0 (e.g., ``south/north''), and \texttt{direction=1} shifts along dimension~1 (e.g., ``west/east''). With \texttt{disp=1}:
+
+\begin{lstlisting}[caption={Finding all four neighbors in a 2D Cartesian grid.}, label={lst:neighbors}]
+int north, south, east, west;
+MPI_Cart_shift(cart_comm, 0, 1, &south, &north);
+MPI_Cart_shift(cart_comm, 1, 1, &west,  &east);
+
+printf("Rank %d: N=%d S=%d E=%d W=%d\n",
+       rank, north, south, east, west);
+\end{lstlisting}
+
+For periodic grids, these always return valid ranks (the grid wraps around). For non-periodic grids, boundary processes get \texttt{MPI\_PROC\_NULL} for out-of-bounds neighbors---this rank can safely be used in \texttt{MPI\_Send}/\texttt{MPI\_Recv} (the call becomes a no-op).
+
+\subsubsection{\texttt{MPI\_Cart\_coords} and \texttt{MPI\_Cart\_rank}}
+
+\texttt{MPI\_Cart\_coords} converts a rank to Cartesian coordinates. \texttt{MPI\_Cart\_rank} does the reverse:
+
+\begin{lstlisting}[caption={Converting between rank and coordinates.}, label={lst:cartconv}]
+int coords[2];
+MPI_Cart_coords(cart_comm, some_rank, 2, coords);
+
+int target_rank;
+int target_coords[2] = {1, 2};
+MPI_Cart_rank(cart_comm, target_coords, &target_rank);
+\end{lstlisting}
+
+Figure~\ref{fig:cart2d} shows a $4 \times 4$ Cartesian grid with labeled ranks.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[>=Stealth, every node/.style={font=\small}]
+  \foreach \row in {0,...,3} {
+    \foreach \col in {0,...,3} {
+      \pgfmathtruncatemacro{\rnk}{\row*4+\col}
+      \node[draw, fill=blue!15, minimum width=1.8cm, minimum height=1.2cm, rounded corners=2pt, align=center]
+        (r\rnk) at (2.5*\col, -1.8*\row)
+        {\texttt{Rank \rnk}\\\footnotesize(\row,\col)};
+    }
+  }
+  % Horizontal connections
+  \foreach \row in {0,...,3} {
+    \foreach \col in {0,...,2} {
+      \pgfmathtruncatemacro{\a}{\row*4+\col}
+      \pgfmathtruncatemacro{\b}{\row*4+\col+1}
+      \draw[<->, thick, gray] (r\a.east) -- (r\b.west);
+    }
+    % Periodic wrap (horizontal)
+    \pgfmathtruncatemacro{\left}{\row*4}
+    \pgfmathtruncatemacro{\right}{\row*4+3}
+    \draw[<->, thick, red!60, dashed] (r\right.east) to[bend right=40] (r\left.west);
+  }
+  % Vertical connections
+  \foreach \col in {0,...,3} {
+    \foreach \row in {0,...,2} {
+      \pgfmathtruncatemacro{\a}{\row*4+\col}
+      \pgfmathtruncatemacro{\b}{(\row+1)*4+\col}
+      \draw[<->, thick, gray] (r\a.south) -- (r\b.north);
+    }
+    % Periodic wrap (vertical)
+    \pgfmathtruncatemacro{\top}{\col}
+    \pgfmathtruncatemacro{\bot}{12+\col}
+    \draw[<->, thick, red!60, dashed] (r\bot.south) to[bend right=40] (r\top.north);
+  }
+\end{tikzpicture}
+\caption{A $4\times 4$ Cartesian topology with periodic boundaries. Each cell shows the rank and its $(i,j)$ coordinates. Dashed red lines indicate wrap-around connections.}
+\label{fig:cart2d}
+\end{figure}
+
+\subsubsection{Ghost Cell Exchange on a Cartesian Grid}\label{sec:ghostcell}
+
+A typical ghost-cell (halo) exchange on a 2D grid requires each process to send its boundary rows/columns to neighbors and receive the neighbors' boundaries into ghost cells. Here is a complete pattern using \texttt{MPI\_Sendrecv}:
+
+\begin{lstlisting}[caption={Ghost cell exchange skeleton for a 2D Cartesian grid.}, label={lst:halo}]
+/* Assume: double data[nrows+2][ncols+2] (with ghost layer)
+   Interior: rows 1..nrows, cols 1..ncols
+   Ghost:    row 0, row nrows+1, col 0, col ncols+1 */
+
+/* --- North/South exchange (rows are contiguous) --- */
+/* Send my top row to north, receive from south into bottom ghost */
+MPI_Sendrecv(&data[1][1],       ncols, MPI_DOUBLE, north, 0,
+             &data[nrows+1][1], ncols, MPI_DOUBLE, south, 0,
+             cart_comm, MPI_STATUS_IGNORE);
+/* Send my bottom row to south, receive from north into top ghost */
+MPI_Sendrecv(&data[nrows][1],   ncols, MPI_DOUBLE, south, 1,
+             &data[0][1],       ncols, MPI_DOUBLE, north, 1,
+             cart_comm, MPI_STATUS_IGNORE);
+
+/* --- East/West exchange (columns are non-contiguous) --- */
+/* Need MPI_Type_vector for column data */
+MPI_Datatype col_type;
+MPI_Type_vector(nrows, 1, ncols+2, MPI_DOUBLE, &col_type);
+MPI_Type_commit(&col_type);
+
+/* Send my right col to east, receive from west into left ghost */
+MPI_Sendrecv(&data[1][ncols],   1, col_type, east, 2,
+             &data[1][0],       1, col_type, west, 2,
+             cart_comm, MPI_STATUS_IGNORE);
+/* Send my left col to west, receive from east into right ghost */
+MPI_Sendrecv(&data[1][1],       1, col_type, west, 3,
+             &data[1][ncols+1], 1, col_type, east, 3,
+             cart_comm, MPI_STATUS_IGNORE);
+
+MPI_Type_free(&col_type);
+\end{lstlisting}
+
+Key observations:
+\begin{itemize}
+\item Row boundaries are contiguous in memory (C row-major order), so they can be sent directly as \texttt{ncols} doubles.
+\item Column boundaries are \emph{non-contiguous}: each element is separated by \texttt{ncols+2} doubles (the full row width including ghosts). This requires \texttt{MPI\_Type\_vector}.
+\item \texttt{MPI\_Sendrecv} avoids deadlock by performing the send and receive atomically.
+\item With periodic boundaries and \texttt{MPI\_Cart\_shift}, the neighbors at the grid edges wrap around automatically.
+\end{itemize}
+
+\subsection{Graph Topologies (Brief)}\label{sec:graphtopo}
+
+For irregular communication patterns, MPI supports \emph{graph topologies} via \texttt{MPI\_Graph\_create} (MPI-1) and the more flexible \texttt{MPI\_Dist\_graph\_create\_adjacent} (MPI-2.2). These allow each process to declare its explicit list of communication neighbors. Graph topologies can enable the MPI implementation to optimize process placement, but they are less commonly used than Cartesian topologies.
+
+%=============================================================================
+% PART 5 --- ONE-SIDED COMMUNICATION (RMA)
+%=============================================================================
+\section{One-Sided Communication (RMA)}\label{sec:rma}
+
+\subsection{Concept}\label{sec:rma_concept}
+
+Standard MPI requires both sender and receiver to participate in a transfer. \emph{One-sided communication} (Remote Memory Access, RMA) allows a single process (the \emph{origin}) to read from or write to the memory of another process (the \emph{target}) without the target explicitly calling a send or receive. This is useful for irregular communication patterns where the target does not know when or from whom it will receive data.
+
+The basic mechanism: each process exposes a region of memory as a \emph{window}. Other processes can then \texttt{Put} (write), \texttt{Get} (read), or \texttt{Accumulate} (read-modify-write) data in that window.
+
+\subsection{Window Creation}\label{sec:window}
+
+\begin{lstlisting}[caption={Creating and freeing an MPI window.}, label={lst:wincreate}]
+double *local_buf = malloc(N * sizeof(double));
+MPI_Win win;
+MPI_Win_create(local_buf, N * sizeof(double), sizeof(double),
+               MPI_INFO_NULL, MPI_COMM_WORLD, &win);
+/* ... one-sided operations ... */
+MPI_Win_free(&win);
+free(local_buf);
+\end{lstlisting}
+
+\subsection{RMA Operations: \texttt{Put}, \texttt{Get}, \texttt{Accumulate}}
+
+\begin{lstlisting}[caption={RMA Put, Get, and Accumulate.}, label={lst:rma_ops}]
+/* Write local_buf to target_rank's window at offset disp */
+MPI_Put(local_buf, count, MPI_DOUBLE,
+        target_rank, disp, count, MPI_DOUBLE, win);
+
+/* Read from target_rank's window into local_buf */
+MPI_Get(local_buf, count, MPI_DOUBLE,
+        target_rank, disp, count, MPI_DOUBLE, win);
+
+/* Atomically accumulate: target[disp..] += local_buf */
+MPI_Accumulate(local_buf, count, MPI_DOUBLE,
+               target_rank, disp, count, MPI_DOUBLE, MPI_SUM, win);
+\end{lstlisting}
+
+\subsection{Synchronization}\label{sec:rma_sync}
+
+RMA operations are non-blocking and require explicit synchronization to ensure completion.
+
+\textbf{Fence synchronization} (simplest model): All processes call \texttt{MPI\_Win\_fence} to open and close an \emph{epoch}. All RMA operations between two fences are completed by the closing fence:
+
+\begin{lstlisting}[caption={Fence synchronization.}, label={lst:fence}]
+MPI_Win_fence(0, win);   /* Open epoch */
+MPI_Put(...);
+MPI_Win_fence(0, win);   /* Close epoch: all Puts complete */
+/* Safe to read target data now */
+\end{lstlisting}
+
+\textbf{Active target synchronization}: Fine-grained---the origin calls \texttt{MPI\_Win\_start}/\texttt{MPI\_Win\_complete} and the target calls \texttt{MPI\_Win\_post}/\texttt{MPI\_Win\_wait}. This avoids global synchronization.
+
+\textbf{Passive target synchronization}: The target need not participate at all. The origin calls \texttt{MPI\_Win\_lock}/\texttt{MPI\_Win\_unlock} to access the target's window:
+
+\begin{lstlisting}[caption={Passive target: lock/unlock.}, label={lst:passive}]
+MPI_Win_lock(MPI_LOCK_EXCLUSIVE, target, 0, win);
+MPI_Put(local_buf, count, MPI_DOUBLE, target, 0,
+        count, MPI_DOUBLE, win);
+MPI_Win_unlock(target, win);
+\end{lstlisting}
+
+Figure~\ref{fig:rma_window} illustrates the memory window concept.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[>=Stealth, every node/.style={font=\small}]
+  % Process boxes
+  \foreach \i/\lbl in {0/0, 4/1, 8/2, 12/3} {
+    \node[draw, fill=blue!10, minimum width=2.5cm, minimum height=1.0cm]
+      (p\lbl) at (\i, 2.0) {\texttt{Rank \lbl}};
+    \node[draw, fill=green!20, minimum width=2.5cm, minimum height=1.5cm]
+      (w\lbl) at (\i, 0.0) {\textrm{Window}};
+    \draw[thick] (p\lbl.south) -- (w\lbl.north);
+  }
+  % Put arrow from Rank 0 to Rank 2
+  \draw[->, ultra thick, red!70] (w0.south east) to[bend right=20]
+    node[midway, below, fill=white, inner sep=3pt, font=\footnotesize] {\texttt{MPI\_Put}} (w2.south west);
+  % Get arrow from Rank 3 to Rank 1
+  \draw[->, ultra thick, blue!70] (w3.south west) to[bend left=20]
+    node[midway, below, fill=white, inner sep=3pt, font=\footnotesize] {\texttt{MPI\_Get}} (w1.south east);
+\end{tikzpicture}
+\caption{RMA memory windows. Each process exposes a window. Rank~0 writes to Rank~2's window via \texttt{MPI\_Put}; Rank~3 reads from Rank~1's window via \texttt{MPI\_Get}.}
+\label{fig:rma_window}
+\end{figure}
+
+%=============================================================================
+% PART 6 --- PARALLEL I/O (MPI-IO)
+%=============================================================================
+\section{Parallel I/O (MPI-IO)}\label{sec:mpiio}
+
+\subsection{Motivation}
+
+In large-scale simulations, each process holds a portion of the data. Writing to a single file from one process creates a bottleneck. MPI-IO allows all processes to read and write a shared file concurrently.
+
+\subsection{File Operations}
+
+\begin{lstlisting}[caption={MPI-IO: open, write, read, close.}, label={lst:mpiio}]
+MPI_File fh;
+MPI_File_open(MPI_COMM_WORLD, "output.dat",
+              MPI_MODE_CREATE | MPI_MODE_WRONLY,
+              MPI_INFO_NULL, &fh);
+
+/* Each rank writes at its own offset */
+MPI_Offset offset = rank * local_n * sizeof(double);
+MPI_File_write_at(fh, offset, local_data, local_n,
+                  MPI_DOUBLE, MPI_STATUS_IGNORE);
+
+MPI_File_close(&fh);
+\end{lstlisting}
+
+\subsection{Collective I/O}
+
+\texttt{MPI\_File\_write\_at\_all} and \texttt{MPI\_File\_read\_at\_all} are \emph{collective} versions. They allow the MPI library to optimize access patterns (e.g., by merging small, non-contiguous requests into large block transfers):
+
+\begin{lstlisting}[caption={Collective I/O example.}, label={lst:coll_io}]
+MPI_File_write_at_all(fh, offset, local_data, local_n,
+                      MPI_DOUBLE, MPI_STATUS_IGNORE);
+\end{lstlisting}
+
+\subsection{File Views}
+
+\texttt{MPI\_File\_set\_view} defines how each process sees the file. Using a derived datatype, non-contiguous portions of the file can be mapped to a contiguous logical view:
+
+\begin{lstlisting}[caption={Setting a file view.}, label={lst:fileview}]
+MPI_Datatype filetype;
+/* Create filetype describing this rank's portion of the file */
+/* ... (e.g., using MPI_Type_create_subarray) ... */
+
+MPI_File_set_view(fh, 0, MPI_DOUBLE, filetype,
+                  "native", MPI_INFO_NULL);
+MPI_File_write(fh, local_data, local_n, MPI_DOUBLE,
+               MPI_STATUS_IGNORE);
+\end{lstlisting}
+
+%=============================================================================
+% PART 7 --- PERFORMANCE AND BEST PRACTICES
+%=============================================================================
+\section{Performance and Best Practices}\label{sec:performance}
+
+\subsection{The Alpha-Beta Model}\label{sec:alphabeta}
+
+The time $T$ to transfer a message of $N$~bytes between two processes is modeled as:
+\begin{equation}\label{eq:alphabeta}
+T(N) = \alpha + \frac{N}{\beta}
+\end{equation}
+where $\alpha$ is the \emph{latency} (startup time, in seconds) and $\beta$ is the \emph{bandwidth} (in bytes/sec). The effective bandwidth is:
+\begin{equation}
+B_{\mathrm{eff}}(N) = \frac{N}{\alpha + N/\beta}
+\end{equation}
+
+For small messages, latency dominates and effective bandwidth is low. For large messages, the bandwidth term dominates and $B_{\mathrm{eff}} \to \beta$.
+
+Figure~\ref{fig:alphabeta} plots effective bandwidth vs.\ message size for typical parameters.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+  width=0.85\textwidth,
+  height=7cm,
+  xlabel={Message size $N$ (bytes)},
+  ylabel={Effective bandwidth $B_{\mathrm{eff}}$ (GB/s)},
+  xmode=log,
+  ymajorgrids=true,
+  grid=both,
+  legend style={at={(0.5,1.05)}, anchor=south, font=\scriptsize},
+  log basis x=2,
+  xtick={1,16,256,4096,65536,1048576,16777216},
+  xticklabels={$1$,$16$,$256$,$4K$,$64K$,$1M$,$16M$},
+  xmin=1, xmax=16777216,
+]
+% InfiniBand: alpha=1us, beta=12 GB/s
+\addplot[blue, thick, domain=1:16777216, samples=200]
+  {x / (1e-6 * 1e9 + x / 12)};  % units: GB/s
+\addlegendentry{InfiniBand ($\alpha=1\,\mu$s, $\beta=12\,$GB/s)}
+
+% Ethernet: alpha=50us, beta=1 GB/s
+\addplot[red, thick, dashed, domain=1:16777216, samples=200]
+  {x / (50e-6 * 1e9 + x / 1)};
+\addlegendentry{Ethernet ($\alpha=50\,\mu$s, $\beta=1\,$GB/s)}
+
+% Shared memory: alpha=0.1us, beta=20 GB/s
+\addplot[green!60!black, thick, dotted, domain=1:16777216, samples=200]
+  {x / (0.1e-6 * 1e9 + x / 20)};
+\addlegendentry{Shared mem ($\alpha=0.1\,\mu$s, $\beta=20\,$GB/s)}
+\end{axis}
+\end{tikzpicture}
+\caption{Effective bandwidth vs.\ message size for three interconnect types, using the $\alpha$-$\beta$ model (Eq.~\ref{eq:alphabeta}). Small messages are latency-limited; large messages approach asymptotic bandwidth.}
+\label{fig:alphabeta}
+\end{figure}
+
+\textbf{Practical consequence:} Sending many small messages is far less efficient than sending fewer large messages. \emph{Message aggregation}---combining small messages into one---can dramatically improve performance. Derived datatypes are one way to achieve this without explicit packing/unpacking.
+
+\subsection{Communication/Computation Overlap}\label{sec:overlap}
+
+The ideal strategy is to: (1)~post nonblocking sends/receives, (2)~perform computation that does not depend on the communicated data, (3)~wait for completion, (4)~process the received data. In stencil codes, this means first exchanging halos while updating interior points, then updating boundary points after halo data arrives.
+
+However, true overlap requires the MPI library to support \emph{asynchronous progress}---background threads or hardware that advances the transfer without CPU involvement. In practice, many MPI implementations do \emph{not} achieve full overlap. Nevertheless, nonblocking communication is still valuable for deadlock avoidance and for allowing the MPI library to schedule multiple outstanding transfers efficiently.
+
+\subsection{Avoiding Global Synchronization}\label{sec:avoidbarrier}
+
+Every global operation (\texttt{MPI\_Barrier}, \texttt{MPI\_Allreduce}) forces \emph{all} processes to synchronize, which means the slowest process determines the pace. Strategies to reduce synchronization:
+\begin{itemize}
+\item Replace \texttt{MPI\_Reduce} + \texttt{MPI\_Bcast} with a single \texttt{MPI\_Allreduce}.
+\item Overlap global operations with local computation using nonblocking collectives (\texttt{MPI\_Iallreduce}, available in MPI-3).
+\item Minimize the number of global operations per iteration (e.g., check convergence every $k$~iterations instead of every one).
+\end{itemize}
+
+\subsection{Memory Layout and Derived Types for Performance}\label{sec:memlayout}
+
+Sending contiguous data is always faster than non-contiguous data with derived types, because the latter may require internal packing. When possible, organize your data layout so that the most frequently communicated boundaries are contiguous in memory. For row-major 2D arrays, this means exchanging rows (contiguous) is cheaper than exchanging columns (requires \texttt{MPI\_Type\_vector}).
+
+If non-contiguous sends are unavoidable, prefer MPI derived types over manual pack/unpack loops: the MPI library can often optimize the packing with hardware support or SIMD instructions.
+
+\subsection{Scaling Studies}\label{sec:scaling}
+
+Two standard measures of parallel performance:
+
+\textbf{Strong scaling:} Fixed total problem size, increasing number of processes $P$. Ideal speedup $S = T_1 / T_P = P$. Parallel efficiency $E = S / P$. Amdahl's Law bounds speedup by the serial fraction~$f$: $S \le 1/f$.
+
+\textbf{Weak scaling:} Problem size grows proportionally to $P$ so that each process has a constant workload. Ideal runtime is constant. Parallel efficiency $E = T_1 / T_P$.
+
+For a matrix of size $n \times n$, total work scales as $n^2$ and total memory as $n^2$. To keep work per process constant in a weak-scaling study, $n$ must grow as $\sqrt{P}$.
+
+\textbf{Interpretation tips:}
+\begin{itemize}
+\item \emph{Strong scaling} degrades because communication becomes significant relative to decreasing computation per process.
+\item \emph{Weak scaling} degrades because communication overhead grows (more neighbors, longer global reductions) while work per process stays constant.
+\item \emph{Intra-node vs.\ inter-node}: processes on the same node communicate via shared memory (low latency, high bandwidth); inter-node communication traverses the network. Scaling studies should distinguish these cases.
+\end{itemize}
+
+\subsection{Profiling and Performance Tools}\label{sec:tools}
+
+The MPI profiling interface (PMPI) allows interception of all MPI calls without source-code changes. Tools built on PMPI include:
+\begin{itemize}
+\item \textbf{Score-P}: Scalable performance measurement infrastructure supporting profiling and tracing.
+\item \textbf{Vampir}: Visualization of MPI event traces (timeline views, message statistics).
+\item \textbf{TAU}: Portable performance analysis toolkit.
+\item \textbf{IPM}: Lightweight MPI profiling (aggregate statistics).
+\end{itemize}
+
+A typical workflow: (1)~instrument the code with Score-P (\texttt{scorep mpicc -o prog prog.c}), (2)~run the instrumented binary, (3)~analyze the resulting trace or profile with Vampir or Cube.
+
+
+% =============================================================================
+% PART 8 --- MPI WITH PYTHON (mpi4py)
+% =============================================================================
+
+\section{MPI with Python (\texttt{mpi4py})}\label{sec:mpi4py}
+
+The \texttt{mpi4py} package provides Python bindings for the MPI standard. It exposes nearly the full MPI-3 API through an object-oriented interface that feels natural in Python while preserving the semantics of the C/Fortran MPI specification. Python's popularity in scientific computing---driven by NumPy, SciPy, and rapid prototyping---makes \texttt{mpi4py} a practical way to write parallel programs that can run on clusters from a few cores to thousands of nodes.
+
+\texttt{mpi4py} automatically handles \texttt{MPI\_Init} and \texttt{MPI\_Finalize}: initialization happens when the module is imported, and finalization happens at interpreter exit. There is no need to call these explicitly.
+
+\subsection{Setup and Hello World}\label{sec:mpi4py_hello}
+
+\begin{lstlisting}[style=pythonstyle, caption={Hello World in mpi4py.}, label={lst:py_hello}]
+from mpi4py import MPI
+
+comm = MPI.COMM_WORLD
+rank = comm.Get_rank()
+size = comm.Get_size()
+name = MPI.Get_processor_name()
+
+print(f"Hello from rank {rank} of {size} on {name}")
+\end{lstlisting}
+
+Run with \texttt{srun python3 hello.py} (under Slurm) or \texttt{mpirun -np 4 python3 hello.py}. Note that \texttt{MPI\_Init} is called implicitly by \texttt{from mpi4py import MPI}.
+
+Key objects:
+\begin{itemize}
+\item \texttt{MPI.COMM\_WORLD} --- the default communicator (an \texttt{MPI.Comm} object).
+\item \texttt{comm.Get\_rank()} returns the rank (int), \texttt{comm.Get\_size()} returns the total number of processes.
+\item \texttt{MPI.Get\_processor\_name()} returns the hostname (useful for verifying process placement across nodes).
+\end{itemize}
+
+\subsection{Two Communication Interfaces}\label{sec:mpi4py_interfaces}
+
+\texttt{mpi4py} provides \textbf{two distinct interfaces} for communication. Understanding the difference is critical for both correctness and performance.
+
+\subsubsection{Pickle-Based (Lowercase Methods)}\label{sec:pickle}
+
+Methods with \textbf{lowercase} names (\texttt{send}, \texttt{recv}, \texttt{bcast}, \texttt{scatter}, \texttt{gather}, \texttt{reduce}, etc.) use Python's \texttt{pickle} module to serialize arbitrary Python objects into byte streams. This is flexible---any picklable object (lists, dictionaries, custom classes) can be communicated---but incurs significant overhead from serialization and deserialization.
+
+\begin{lstlisting}[style=pythonstyle, caption={Pickle-based send/recv of a Python dictionary.}, label={lst:py_pickle_p2p}]
+from mpi4py import MPI
+
+comm = MPI.COMM_WORLD
+rank = comm.Get_rank()
+
+if rank == 0:
+    data = {"key": 42, "values": [1.0, 2.0, 3.0]}
+    comm.send(data, dest=1, tag=0)
+elif rank == 1:
+    data = comm.recv(source=0, tag=0)
+    print(f"Rank 1 received: {data}")
+\end{lstlisting}
+
+\textbf{Return value convention:} \texttt{comm.recv()} \emph{returns} the received object. This differs from C MPI where the receive buffer is passed as an argument.
+
+\subsubsection{Buffer-Based (Uppercase Methods)}\label{sec:buffer}
+
+Methods with \textbf{uppercase} initial letter (\texttt{Send}, \texttt{Recv}, \texttt{Bcast}, \texttt{Scatter}, \texttt{Gather}, \texttt{Reduce}, etc.) communicate \emph{buffer-provider objects}---most commonly NumPy arrays. They pass a pointer to contiguous memory directly to the underlying C MPI library, achieving near-C performance with zero pickle overhead.
+
+\begin{lstlisting}[style=pythonstyle, caption={Buffer-based Send/Recv with NumPy arrays.}, label={lst:py_buffer_p2p}]
+from mpi4py import MPI
+import numpy as np
+
+comm = MPI.COMM_WORLD
+rank = comm.Get_rank()
+
+if rank == 0:
+    data = np.array([3.14, 2.71, 1.41], dtype=np.float64)
+    comm.Send(data, dest=1, tag=0)
+elif rank == 1:
+    data = np.empty(3, dtype=np.float64)  # pre-allocate!
+    comm.Recv(data, source=0, tag=0)
+    print(f"Rank 1 received: {data}")
+\end{lstlisting}
+
+\textbf{Critical difference:} With uppercase \texttt{Recv}, the receive buffer must be \emph{pre-allocated} by the caller (just like in C). The function writes into it in-place and returns \texttt{None}. With lowercase \texttt{recv}, the function allocates and returns the object.
+
+\texttt{mpi4py} automatically infers the MPI datatype and count from the NumPy array's \texttt{dtype} and \texttt{shape}. You can also pass an explicit \texttt{[buf, count, datatype]} tuple if needed:
+
+\begin{lstlisting}[style=pythonstyle, caption={Explicit buffer specification.}, label={lst:py_explicit_buf}]
+comm.Send([data, MPI.DOUBLE], dest=1, tag=0)
+# Equivalent to: MPI_Send(data, len(data), MPI_DOUBLE, 1, 0, comm)
+\end{lstlisting}
+
+\begin{mdframed}[backgroundcolor=yellow!10, linecolor=black!30]
+\textbf{Performance rule of thumb:} Use uppercase (buffer) methods with NumPy arrays for any performance-critical communication. Reserve lowercase (pickle) methods for small, irregular Python objects (configuration dicts, task descriptors, termination signals) where convenience outweighs speed.
+\end{mdframed}
+
+\subsection{Point-to-Point Communication}\label{sec:mpi4py_p2p}
+
+All blocking and nonblocking point-to-point modes from C MPI have direct Python equivalents:
+
+\begin{lstlisting}[style=pythonstyle, caption={Nonblocking Isend/Irecv with NumPy arrays.}, label={lst:py_isend}]
+from mpi4py import MPI
+import numpy as np
+
+comm = MPI.COMM_WORLD
+rank = comm.Get_rank()
+partner = 1 - rank  # works for 2 processes
+
+send_buf = np.full(100, float(rank), dtype=np.float64)
+recv_buf = np.empty(100, dtype=np.float64)
+
+req_recv = comm.Irecv(recv_buf, source=partner, tag=0)
+req_send = comm.Isend(send_buf, dest=partner, tag=0)
+
+# Optionally do local work here ...
+
+MPI.Request.Waitall([req_send, req_recv])
+# recv_buf now contains partner's data
+\end{lstlisting}
+
+The \texttt{Sendrecv} convenience method is also available:
+
+\begin{lstlisting}[style=pythonstyle, caption={\texttt{Sendrecv} for deadlock-free exchange.}, label={lst:py_sendrecv}]
+recv_buf = np.empty(100, dtype=np.float64)
+comm.Sendrecv(send_buf, dest=partner, sendtag=0,
+              recvbuf=recv_buf, source=partner, recvtag=0)
+\end{lstlisting}
+
+\subsection{Collective Communication}\label{sec:mpi4py_collectives}
+
+Collective operations follow the same lowercase/uppercase convention. All processes in the communicator must call the same collective.
+
+\subsubsection{Pickle-Based Collectives}
+
+\begin{lstlisting}[style=pythonstyle, caption={Pickle-based collectives: bcast, reduce, gather, scatter.}, label={lst:py_pickle_coll}]
+from mpi4py import MPI
+
+comm = MPI.COMM_WORLD
+rank = comm.Get_rank()
+size = comm.Get_size()
+
+# --- Broadcast ---
+if rank == 0:
+    params = {"N": 1000, "dt": 0.01}
+else:
+    params = None
+params = comm.bcast(params, root=0)  # all ranks get the dict
+
+# --- Reduce (sum of ranks) ---
+local_val = rank
+total = comm.reduce(local_val, op=MPI.SUM, root=0)
+# total is valid only on root (None on other ranks)
+
+# --- Allreduce (sum available on all ranks) ---
+total_all = comm.allreduce(local_val, op=MPI.SUM)
+# total_all == size*(size-1)//2 on every rank
+
+# --- Gather ---
+data = rank * 10
+gathered = comm.gather(data, root=0)
+# gathered is [0, 10, 20, 30, ...] on root, None elsewhere
+
+# --- Scatter ---
+if rank == 0:
+    chunks = [i**2 for i in range(size)]
+else:
+    chunks = None
+my_chunk = comm.scatter(chunks, root=0)
+# rank 0 gets 0, rank 1 gets 1, rank 2 gets 4, ...
+\end{lstlisting}
+
+\textbf{Key pattern:} Pickle-based collectives \emph{return} the result. On non-root ranks the send buffer arguments (e.g., the list for \texttt{scatter}) can be \texttt{None}.
+
+\subsubsection{Buffer-Based Collectives}
+
+\begin{lstlisting}[style=pythonstyle, caption={Buffer-based collectives with NumPy.}, label={lst:py_buffer_coll}]
+from mpi4py import MPI
+import numpy as np
+
+comm = MPI.COMM_WORLD
+rank = comm.Get_rank()
+size = comm.Get_size()
+
+# --- Bcast ---
+if rank == 0:
+    data = np.array([1.0, 2.0, 3.0], dtype=np.float64)
+else:
+    data = np.empty(3, dtype=np.float64)
+comm.Bcast(data, root=0)  # in-place: data is modified on all ranks
+
+# --- Reduce ---
+local = np.array([float(rank)], dtype=np.float64)
+result = np.empty(1, dtype=np.float64)
+comm.Reduce(local, result, op=MPI.SUM, root=0)
+# result valid on root only
+
+# --- Allreduce ---
+comm.Allreduce(local, result, op=MPI.SUM)
+# result valid on all ranks
+
+# --- Allreduce in-place ---
+comm.Allreduce(MPI.IN_PLACE, local, op=MPI.SUM)
+# local is overwritten with the global sum
+
+# --- Gather ---
+sendbuf = np.array([float(rank)], dtype=np.float64)
+recvbuf = None
+if rank == 0:
+    recvbuf = np.empty(size, dtype=np.float64)
+comm.Gather(sendbuf, recvbuf, root=0)
+
+# --- Scatter ---
+recvbuf = np.empty(1, dtype=np.float64)
+sendbuf = None
+if rank == 0:
+    sendbuf = np.arange(size, dtype=np.float64)
+comm.Scatter(sendbuf, recvbuf, root=0)
+\end{lstlisting}
+
+\textbf{In-place reductions:} Pass \texttt{MPI.IN\_PLACE} as the send buffer to \texttt{Allreduce} or \texttt{Reduce} (on root) to avoid allocating a separate receive buffer. The result overwrites the input array.
+
+\subsection{Cartesian Topologies in mpi4py}\label{sec:mpi4py_cart}
+
+\texttt{mpi4py} wraps the MPI Cartesian topology functions via communicator methods. The key functions mirror the C API but return Python objects:
+
+\begin{lstlisting}[style=pythonstyle, caption={Creating a 2D periodic Cartesian topology.}, label={lst:py_cart}]
+from mpi4py import MPI
+
+comm = MPI.COMM_WORLD
+size = comm.Get_size()
+rank = comm.Get_rank()
+
+# Compute balanced dimensions (like MPI_Dims_create)
+dims = MPI.Compute_dims(size, 2)  # returns e.g. [4, 4] for 16 procs
+
+# Create Cartesian communicator (periodic in both dims)
+periods = [True, True]
+reorder = True
+cart_comm = comm.Create_cart(dims, periods=periods, reorder=reorder)
+
+# Get my coordinates in the grid
+my_coords = cart_comm.Get_coords(cart_comm.Get_rank())
+
+# Find neighbors via Shift (direction, displacement)
+# direction=0: first dimension; direction=1: second dimension
+south, north = cart_comm.Shift(0, 1)  # (source, dest)
+west,  east  = cart_comm.Shift(1, 1)
+
+print(f"Rank {cart_comm.Get_rank()}, coords {my_coords}: "
+      f"N={north} S={south} E={east} W={west}")
+\end{lstlisting}
+
+\texttt{MPI.Compute\_dims(size, ndims)} is a convenience wrapper around \texttt{MPI\_Dims\_create}. It returns a list of dimension sizes that factor \texttt{size} as evenly as possible into \texttt{ndims} dimensions.
+
+\texttt{cart\_comm.Shift(direction, disp)} returns a tuple \texttt{(source, dest)}: the rank from which this process \emph{receives} (\texttt{source}) and the rank to which it \emph{sends} (\texttt{dest}) when shifting by \texttt{disp} in the given dimension. For periodic topologies, the shift wraps around. For non-periodic topologies, out-of-bounds neighbors are \texttt{MPI.PROC\_NULL}.
+
+Additional useful methods:
+\begin{itemize}
+\item \texttt{cart\_comm.Get\_coords(rank)} --- returns the Cartesian coordinates of a given rank as a list.
+\item \texttt{cart\_comm.Get\_cart\_rank(coords)} --- returns the rank corresponding to given coordinates.
+\item \texttt{cart\_comm.Get\_dim()} --- returns the number of dimensions.
+\item \texttt{cart\_comm.Get\_topo()} --- returns a tuple \texttt{(dims, periods, coords)}.
+\end{itemize}
+
+\subsection{Ghost Cell Exchange in Python}\label{sec:mpi4py_ghost}
+
+The ghost cell exchange pattern from the C chapters translates directly into \texttt{mpi4py}. The key consideration is memory layout: NumPy arrays default to \emph{row-major} (C order), so row slices are contiguous but column slices are not.
+
+\begin{lstlisting}[style=pythonstyle, caption={Ghost cell exchange pattern for a 2D grid using Sendrecv.}, label={lst:py_ghost}]
+import numpy as np
+from mpi4py import MPI
+
+# Assume cart_comm, north, south, east, west are set up as above
+# Local grid: data[0..nrows+1, 0..ncols+1]
+# Interior:   data[1..nrows, 1..ncols]
+# Ghost rows:  data[0, :] (south ghost), data[nrows+1, :] (north ghost)
+# Ghost cols:  data[:, 0] (west ghost),  data[:, ncols+1] (east ghost)
+
+nrows, ncols = 6, 6
+data = np.zeros((nrows + 2, ncols + 2), dtype=np.float64)
+# ... fill interior with local data ...
+
+# --- North/South exchange (rows are contiguous) ---
+# Send my top interior row north, receive from south into bottom ghost
+cart_comm.Sendrecv(data[nrows, 1:ncols+1].copy(), dest=north, sendtag=0,
+                   recvbuf=data[0, 1:ncols+1],    source=south, recvtag=0)
+# Send my bottom interior row south, receive from north into top ghost
+cart_comm.Sendrecv(data[1, 1:ncols+1].copy(),     dest=south, sendtag=1,
+                   recvbuf=data[nrows+1, 1:ncols+1], source=north, recvtag=1)
+
+# --- East/West exchange (columns are NOT contiguous) ---
+# Must use .copy() to create contiguous send buffers
+send_east = data[1:nrows+1, ncols].copy()   # right interior column
+send_west = data[1:nrows+1, 1].copy()       # left interior column
+recv_west = np.empty(nrows, dtype=np.float64)
+recv_east = np.empty(nrows, dtype=np.float64)
+
+cart_comm.Sendrecv(send_east, dest=east, sendtag=2,
+                   recvbuf=recv_west, source=west, recvtag=2)
+cart_comm.Sendrecv(send_west, dest=west, sendtag=3,
+                   recvbuf=recv_east, source=east, recvtag=3)
+
+data[1:nrows+1, 0]        = recv_west  # west ghost column
+data[1:nrows+1, ncols + 1] = recv_east  # east ghost column
+\end{lstlisting}
+
+\textbf{Contiguity matters.} When you slice a NumPy array, the result may be a \emph{view} into non-contiguous memory (e.g., a column slice of a row-major array). MPI buffer-based calls require contiguous memory. Calling \texttt{.copy()} on a slice creates a contiguous copy. For row slices of a C-order array, the data is already contiguous, but calling \texttt{.copy()} is still safe and avoids subtle bugs when the slice is a view that could overlap with the receive buffer.
+
+Alternatively, use nonblocking communication for overlap:
+
+\begin{lstlisting}[style=pythonstyle, caption={Nonblocking ghost cell exchange.}, label={lst:py_ghost_nb}]
+reqs = []
+# Post all receives first
+recv_south = np.empty(ncols, dtype=np.float64)
+recv_north = np.empty(ncols, dtype=np.float64)
+reqs.append(cart_comm.Irecv(recv_south, source=south, tag=0))
+reqs.append(cart_comm.Irecv(recv_north, source=north, tag=1))
+
+# Post all sends
+reqs.append(cart_comm.Isend(data[nrows, 1:ncols+1].copy(), dest=north, tag=0))
+reqs.append(cart_comm.Isend(data[1, 1:ncols+1].copy(),     dest=south, tag=1))
+
+# --- Do interior computation while communication proceeds ---
+# update_interior(data)
+
+MPI.Request.Waitall(reqs)
+# Now copy received ghost data into the grid
+data[0, 1:ncols+1]        = recv_south
+data[nrows+1, 1:ncols+1]  = recv_north
+\end{lstlisting}
+
+\subsection{Parallel Linear Algebra Kernels}\label{sec:mpi4py_linalg}
+
+When a vector is distributed across processes (each owning a local segment), operations like dot products and norms require a local computation followed by a global reduction:
+
+\begin{lstlisting}[style=pythonstyle, caption={Parallel dot product with distributed vectors.}, label={lst:py_dot}]
+import numpy as np
+from mpi4py import MPI
+
+comm = MPI.COMM_WORLD
+
+# Each rank owns local_x and local_y (same length)
+local_dot = np.array([np.dot(local_x, local_y)], dtype=np.float64)
+global_dot = np.empty(1, dtype=np.float64)
+comm.Allreduce(local_dot, global_dot, op=MPI.SUM)
+# global_dot[0] is the full dot product, available on all ranks
+\end{lstlisting}
+
+Operations that are purely local (e.g., \texttt{axpy}: $y \leftarrow \alpha x + y$, or scalar multiplication) do not require any MPI calls---each process simply applies the operation to its local portion. Only operations that aggregate information across the entire vector (dot products, norms, max/min) need an \texttt{Allreduce}.
+
+\subsection{The Manager-Worker Pattern}\label{sec:managerworker}
+
+The \emph{manager-worker} (also called \emph{master-worker}) pattern is a form of functional parallelism where one process (the manager, typically rank~0) coordinates the work, while all other processes (the workers) execute tasks. It is particularly effective when:
+\begin{itemize}
+\item The workload per task is \emph{uneven} and hard to predict (load imbalance).
+\item Tasks are \emph{independent}---workers need no inter-worker communication.
+\item The number of tasks exceeds the number of workers (enabling dynamic scheduling).
+\end{itemize}
+
+The key advantage over static domain decomposition is \emph{dynamic load balancing}: fast workers automatically receive more tasks than slow ones.
+
+\subsubsection{Protocol}
+
+The algorithm proceeds as follows:
+\begin{enumerate}
+\item The manager creates a list of $T$ tasks (e.g., rectangular patches of a computation domain).
+\item The manager sends one initial task to each idle worker.
+\item When a worker finishes, it sends the result back to the manager. The manager detects this (e.g., via \texttt{recv} with \texttt{MPI.ANY\_SOURCE}) and sends the next available task. If no tasks remain, the manager sends a \emph{termination signal}.
+\item The worker loops: receive a task (or termination signal), compute, send result. On termination, the worker exits the loop.
+\item After all tasks are complete and all workers have been terminated, the manager assembles the final result.
+\end{enumerate}
+
+Figure~\ref{fig:manager_worker} illustrates the communication flow.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[>=Stealth, every node/.style={font=\small}]
+  % Manager timeline
+  \draw[->, thick] (0, 0) -- (0, -8.5) node[below] {\textrm{time}};
+  \node[font=\bfseries] at (0, 0.4) {\textrm{Manager (rank 0)}};
+
+  % Workers
+  \foreach \w/\x in {1/4, 2/8, 3/12} {
+    \draw[->, thick] (\x, 0) -- (\x, -8.5) node[below] {\textrm{time}};
+    \node[font=\bfseries] at (\x, 0.4) {\textrm{Worker \w}};
+  }
+
+  % Initial task dispatch
+  \draw[->, blue, thick] (0.2, -0.5) -- (3.8, -0.8) node[pos=0.85, above, font=\tiny, inner sep=1pt] {\textrm{task 1}};
+  \draw[->, blue, thick] (0.2, -0.8) -- (7.8, -1.1) node[pos=0.85, above, font=\tiny, inner sep=1pt] {\textrm{task 2}};
+  \draw[->, blue, thick] (0.2, -1.1) -- (11.8, -1.4) node[pos=0.85, above, font=\tiny, inner sep=1pt] {\textrm{task 3}};
+
+  % Worker 1 computes, returns result, gets new task
+  \node[draw, fill=green!20, minimum width=1.5cm, minimum height=1.5cm, font=\tiny] at (4, -2.2) {\textrm{compute}};
+  \draw[->, red, thick] (3.8, -3.2) -- (0.2, -3.5) node[pos=0.85, above, font=\tiny, inner sep=1pt] {\textrm{result 1}};
+  \draw[->, blue, thick] (0.2, -3.8) -- (3.8, -4.1) node[pos=0.85, above, font=\tiny, inner sep=1pt] {\textrm{task 4}};
+  \node[draw, fill=green!20, minimum width=1.5cm, minimum height=1.5cm, font=\tiny] at (4, -5.2) {\textrm{compute}};
+  \draw[->, red, thick] (3.8, -6.2) -- (0.2, -6.5) node[pos=0.85, above, font=\tiny, inner sep=1pt] {\textrm{result 4}};
+  \draw[->, purple, thick, dashed] (0.2, -6.8) -- (3.8, -7.1) node[pos=0.85, above, font=\tiny, inner sep=1pt] {\textrm{STOP}};
+
+  % Worker 2 computes (slower)
+  \node[draw, fill=green!20, minimum width=1.5cm, minimum height=2.5cm, font=\tiny] at (8, -3.0) {\textrm{compute}};
+  \draw[->, red, thick] (7.8, -4.5) -- (0.2, -4.8) node[pos=0.85, above, font=\tiny, inner sep=1pt] {\textrm{result 2}};
+  \draw[->, blue, thick] (0.2, -5.1) -- (7.8, -5.4) node[pos=0.85, above, font=\tiny, inner sep=1pt] {\textrm{task 5}};
+  \node[draw, fill=green!20, minimum width=1.5cm, minimum height=1.5cm, font=\tiny] at (8, -6.5) {\textrm{compute}};
+  \draw[->, red, thick] (7.8, -7.5) -- (0.2, -7.8) node[pos=0.85, above, font=\tiny, inner sep=1pt] {\textrm{result 5}};
+  \draw[->, purple, thick, dashed] (0.2, -8.0) -- (7.8, -8.3) node[pos=0.85, above, font=\tiny, inner sep=1pt] {\textrm{STOP}};
+
+  % Worker 3 computes (fastest)
+  \node[draw, fill=green!20, minimum width=1.5cm, minimum height=1.0cm, font=\tiny] at (12, -2.0) {\textrm{compute}};
+  \draw[->, red, thick] (11.8, -2.8) -- (0.2, -3.1) node[pos=0.85, above, font=\tiny, inner sep=1pt] {\textrm{result 3}};
+  \draw[->, purple, thick, dashed] (0.2, -4.0) -- (11.8, -4.3) node[pos=0.85, above, font=\tiny, inner sep=1pt] {\textrm{STOP}};
+\end{tikzpicture}
+\caption{Manager-worker communication pattern with 3 workers and 5 tasks. Blue arrows: task dispatch. Red arrows: results. Dashed purple: termination signal. Worker~1 is fast and gets 2 tasks; worker~2 is slow and gets 2; worker~3 is fastest but runs out of tasks early. Dynamic scheduling naturally balances load.}
+\label{fig:manager_worker}
+\end{figure}
+
+\subsubsection{Implementation Skeleton}
+
+The following shows the structural pattern. The manager uses \texttt{MPI.ANY\_SOURCE} to receive from whichever worker finishes first, enabling dynamic dispatch.
+
+\begin{lstlisting}[style=pythonstyle, caption={Manager-worker skeleton using pickle-based communication.}, label={lst:py_manager}]
+from mpi4py import MPI
+
+comm = MPI.COMM_WORLD
+rank = comm.Get_rank()
+size = comm.Get_size()
+
+WORK_TAG  = 1
+STOP_TAG  = 2
+
+if rank == 0:
+    # --- MANAGER ---
+    tasks = create_task_list()   # list of task descriptions
+    results = [None] * len(tasks)
+    num_workers = size - 1
+    task_idx = 0
+
+    # Send initial tasks to each worker
+    for worker in range(1, min(num_workers + 1, len(tasks) + 1)):
+        comm.send(tasks[task_idx], dest=worker, tag=WORK_TAG)
+        task_idx += 1
+
+    # Receive results and dispatch remaining tasks
+    finished = 0
+    while finished < len(tasks):
+        status = MPI.Status()
+        result = comm.recv(source=MPI.ANY_SOURCE, tag=MPI.ANY_TAG,
+                           status=status)
+        worker = status.Get_source()
+        result_id = status.Get_tag()  # or encode ID in result
+        results[result_id] = result
+        finished += 1
+
+        if task_idx < len(tasks):
+            comm.send(tasks[task_idx], dest=worker, tag=WORK_TAG)
+            task_idx += 1
+        else:
+            comm.send(None, dest=worker, tag=STOP_TAG)
+
+    # Send STOP to any workers that never got a stop signal
+    # (in case num_workers > len(tasks))
+
+    combine_results(results)
+
+else:
+    # --- WORKER ---
+    while True:
+        status = MPI.Status()
+        task = comm.recv(source=0, tag=MPI.ANY_TAG, status=status)
+        if status.Get_tag() == STOP_TAG:
+            break
+        result = process_task(task)
+        comm.send(result, dest=0, tag=task.task_id)  # encode ID in tag
+\end{lstlisting}
+
+\textbf{Design considerations:}
+\begin{itemize}
+\item The manager is rank~0 and does \emph{not} compute tasks itself---it only coordinates. Effective parallelism uses $P-1$ workers for $P$ total processes.
+\item \texttt{MPI.ANY\_SOURCE} is critical: the manager accepts results from whichever worker finishes first, enabling automatic load balancing.
+\item The tag field can encode the task identity so the manager knows which result corresponds to which task.
+\item Tasks should be granular enough that the overhead of dispatching (two messages per task: dispatch + result) is small relative to computation. Conversely, tasks should not be so large that some workers idle waiting for the last few tasks to finish.
+\item The manager is a potential \emph{bottleneck} at large scale: if workers finish too quickly, they all queue at the manager waiting for new tasks.
+\end{itemize}
+
+\subsection{MPI Status Object in Python}\label{sec:mpi4py_status}
+
+The \texttt{MPI.Status} object provides metadata about a received message:
+
+\begin{lstlisting}[style=pythonstyle, caption={Using the Status object.}, label={lst:py_status}]
+status = MPI.Status()
+data = comm.recv(source=MPI.ANY_SOURCE, tag=MPI.ANY_TAG, status=status)
+
+sender = status.Get_source()   # rank of the sender
+tag    = status.Get_tag()      # tag of the received message
+count  = status.Get_count(MPI.DOUBLE)  # number of elements received
+\end{lstlisting}
+
+This is particularly useful in the manager-worker pattern where the manager does not know a priori which worker will respond next.
+
+\subsection{Timing and Performance Measurement}\label{sec:mpi4py_timing}
+
+Use \texttt{MPI.Wtime()} for portable, high-resolution wall-clock timing:
+
+\begin{lstlisting}[style=pythonstyle, caption={Timing with \texttt{MPI.Wtime()}.}, label={lst:py_wtime}]
+comm.Barrier()  # synchronize before timing
+t_start = MPI.Wtime()
+
+# ... computation and communication ...
+
+comm.Barrier()  # synchronize after work
+t_end = MPI.Wtime()
+elapsed = t_end - t_start
+
+if rank == 0:
+    print(f"Elapsed: {elapsed:.4f} seconds")
+\end{lstlisting}
+
+\texttt{MPI.Wtime()} returns a double-precision floating point number representing seconds since an arbitrary epoch. The \texttt{Barrier} calls ensure all processes start and stop together, so the measured time reflects the slowest process (consistent with strong/weak scaling conventions).
+
+\subsection{Summary: mpi4py Method Reference}\label{sec:mpi4py_summary}
+
+Table~\ref{tab:mpi4py_methods} provides a quick reference mapping C MPI functions to their \texttt{mpi4py} equivalents.
+
+\begin{table}[H]
+\centering
+\resizebox{\linewidth}{!}{
+\begin{tabular}{l l l}
+\hline
+\textbf{C MPI} & \textbf{mpi4py (buffer)} & \textbf{mpi4py (pickle)} \\
+\hline
+\texttt{MPI\_Send}       & \texttt{comm.Send(buf, dest, tag)}    & \texttt{comm.send(obj, dest, tag)} \\
+\texttt{MPI\_Recv}       & \texttt{comm.Recv(buf, source, tag)}  & \texttt{obj = comm.recv(source, tag)} \\
+\texttt{MPI\_Isend}      & \texttt{comm.Isend(buf, dest, tag)}   & \texttt{comm.isend(obj, dest, tag)} \\
+\texttt{MPI\_Irecv}      & \texttt{comm.Irecv(buf, source, tag)} & \texttt{comm.irecv(source, tag)} \\
+\texttt{MPI\_Sendrecv}   & \texttt{comm.Sendrecv(...)}           & \texttt{comm.sendrecv(...)} \\
+\texttt{MPI\_Bcast}      & \texttt{comm.Bcast(buf, root)}        & \texttt{obj = comm.bcast(obj, root)} \\
+\texttt{MPI\_Scatter}    & \texttt{comm.Scatter(sbuf, rbuf, root)} & \texttt{obj = comm.scatter(lst, root)} \\
+\texttt{MPI\_Gather}     & \texttt{comm.Gather(sbuf, rbuf, root)} & \texttt{lst = comm.gather(obj, root)} \\
+\texttt{MPI\_Reduce}     & \texttt{comm.Reduce(sbuf, rbuf, op, root)} & \texttt{val = comm.reduce(val, op, root)} \\
+\texttt{MPI\_Allreduce}  & \texttt{comm.Allreduce(sbuf, rbuf, op)} & \texttt{val = comm.allreduce(val, op)} \\
+\texttt{MPI\_Allgather}  & \texttt{comm.Allgather(sbuf, rbuf)}   & \texttt{lst = comm.allgather(obj)} \\
+\texttt{MPI\_Barrier}    & \multicolumn{2}{c}{\texttt{comm.Barrier()}} \\
+\texttt{MPI\_Wtime}      & \multicolumn{2}{c}{\texttt{MPI.Wtime()}} \\
+\texttt{MPI\_Cart\_create} & \multicolumn{2}{c}{\texttt{comm.Create\_cart(dims, periods, reorder)}} \\
+\texttt{MPI\_Cart\_shift}  & \multicolumn{2}{c}{\texttt{cart\_comm.Shift(direction, disp)}} \\
+\texttt{MPI\_Dims\_create} & \multicolumn{2}{c}{\texttt{MPI.Compute\_dims(size, ndims)}} \\
+\hline
+\end{tabular}
+}
+\caption{Mapping between C MPI functions and \texttt{mpi4py} methods. Buffer-based (uppercase) methods operate on NumPy arrays in-place. Pickle-based (lowercase) methods serialize/deserialize generic Python objects and return the result.}
+\label{tab:mpi4py_methods}
+\end{table}
+
+%=============================================================================
+% BIBLIOGRAPHY
+%=============================================================================
+ 
+\begin{thebibliography}{9}
+ 
+\bibitem{mpi40}
+  Message Passing Interface Forum,
+  \textit{MPI: A Message-Passing Interface Standard, Version 4.0},
+  2021.
+  \url{https://www.mpi-forum.org/docs/mpi-4.0/mpi40-report.pdf}
+ 
+\bibitem{gropp}
+  W.~Gropp, E.~Lusk, and A.~Skjellum,
+  \textit{Using MPI: Portable Parallel Programming with the Message-Passing Interface},
+  3rd edition, MIT Press, 2014.
+ 
+\bibitem{pacheco}
+  P.~S.~Pacheco,
+  \textit{Parallel Programming with MPI},
+  Morgan Kaufmann, 1997.
+ 
+\bibitem{hagerw}
+  G.~Hager and G.~Wellein,
+  \textit{Introduction to High Performance Computing for Scientists and Engineers},
+  Chapman \& Hall/CRC Computational Science, 2010.
+ 
+\bibitem{mpi4py}
+  L.~Dalc\'{i}n, R.~Paz, M.~Storti, and J.~D'El\'{i}a,
+  \textit{MPI for Python: Performance improvements and MPI-2 extensions},
+  Journal of Parallel and Distributed Computing, vol.~68, no.~5, pp.~655--662, 2008.
+  \url{https://mpi4py.readthedocs.io/}
+
+\bibitem{mpi4py}
+  L.~Dalc\'in, R.~Paz, M.~Storti, and J.~D'El\'ia,
+  \textit{MPI for Python: Performance improvements and MPI-2 extensions},
+  Journal of Parallel and Distributed Computing, 68(5):655--662, 2008.
+  \url{https://mpi4py.readthedocs.io/}
+
+\end{thebibliography}
+ 
+\end{document}

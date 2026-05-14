@@ -1,0 +1,1372 @@
+\documentclass[11pt, a4paper]{article}
+
+% --- PREAMBLE ---
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[margin=1.5in]{geometry}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{amsthm}
+\usepackage{graphicx}
+\usepackage{hyperref}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning}
+\usetikzlibrary{decorations.pathreplacing}
+\usetikzlibrary{matrix,calc,patterns,fit,backgrounds}
+\usepackage{float}
+\usepackage{mdframed}
+\usepackage{palatino}
+\usepackage{mathpazo}
+\usepackage{microtype}
+\usepackage{booktabs}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\usepackage{enumitem}
+\usepackage{pgfplots}
+\usepackage{adjustbox}
+\pgfplotsset{compat=1.18}
+
+% Colors
+\definecolor{codegreen}{rgb}{0,0.6,0}
+\definecolor{codegray}{rgb}{0.5,0.5,0.5}
+\definecolor{codepurple}{rgb}{0.58,0,0.82}
+\definecolor{backcolour}{rgb}{0.95,0.95,0.95}
+\definecolor{petscblue}{RGB}{31,78,121}
+\definecolor{warnred}{RGB}{180,30,30}
+\definecolor{tipgreen}{RGB}{30,120,50}
+\definecolor{cudaorange}{RGB}{118,185,0}
+\definecolor{goldamber}{RGB}{180,140,20}
+
+% CUDA C++ listings
+\lstdefinestyle{mystyle}{
+    backgroundcolor=\color{backcolour},
+    commentstyle=\color{codegreen},
+    keywordstyle=\color{magenta},
+    numberstyle=\tiny\color{codegray},
+    stringstyle=\color{codepurple},
+    basicstyle=\ttfamily\footnotesize,
+    breakatwhitespace=false,
+    breaklines=true,
+    captionpos=b,
+    keepspaces=true,
+    numbers=left,
+    numbersep=5pt,
+    showspaces=false,
+    showstringspaces=false,
+    showtabs=false,
+    tabsize=2,
+    language=C++,
+    morecomment=[l]{//},
+    morecomment=[s]{/*}{*/},
+    morekeywords={__global__,__device__,__host__,__shared__,__constant__,
+                  __restrict__,__syncthreads,__shfl_down_sync,__shfl_xor_sync,
+                  __shfl_up_sync,__ballot_sync,__any_sync,__all_sync,
+                  dim3,threadIdx,blockIdx,blockDim,gridDim,warpSize,
+                  cudaMalloc,cudaFree,cudaMemcpy,cudaMemset,
+                  cudaMallocHost,cudaFreeHost,cudaMallocManaged,
+                  cudaMemcpyHostToDevice,cudaMemcpyDeviceToHost,
+                  cudaMemcpyDeviceToDevice,
+                  cudaDeviceSynchronize,cudaGetLastError,cudaPeekAtLastError,
+                  cudaEventCreate,cudaEventRecord,cudaEventSynchronize,
+                  cudaEventElapsedTime,cudaEventDestroy,
+                  cudaOccupancyMaxPotentialBlockSize,
+                  cudaError_t,cudaSuccess,
+                  atomicAdd,atomicMax,atomicMin,atomicCAS,atomicExch,
+                  float,double,int,void,const,extern,
+                  size_t,uint32_t}
+}
+\lstset{style=mystyle}
+
+% Shell listing style
+\lstdefinestyle{shellstyle}{
+    backgroundcolor=\color{backcolour},
+    basicstyle=\ttfamily\footnotesize,
+    breaklines=true,
+    captionpos=b,
+    numbers=none,
+    language=bash,
+    keywordstyle=\color{petscblue},
+    commentstyle=\color{codegray}
+}
+
+% Theorem environments
+\theoremstyle{definition}
+\newtheorem{definition}{Definition}[section]
+\newtheorem{remark}{Remark}[section]
+\newtheorem{example}{Example}[section]
+\theoremstyle{plain}
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{proposition}{Proposition}[section]
+
+% Framed boxes
+\mdfdefinestyle{keyconcept}{
+    linecolor=petscblue,
+    linewidth=1.5pt,
+    roundcorner=4pt,
+    backgroundcolor=petscblue!5,
+    frametitle={\colorbox{petscblue}{\color{white}\,Key Concept\,}},
+    frametitleaboveskip=-\ht\strutbox,
+    innertopmargin=0pt,
+}
+
+\mdfdefinestyle{warning}{
+    linecolor=warnred,
+    linewidth=1.5pt,
+    roundcorner=4pt,
+    backgroundcolor=warnred!5,
+    frametitle={\colorbox{warnred}{\color{white}\,Warning\,}},
+    frametitleaboveskip=-\ht\strutbox,
+    innertopmargin=0pt,
+}
+
+\mdfdefinestyle{tip}{
+    linecolor=tipgreen,
+    linewidth=1.5pt,
+    roundcorner=4pt,
+    backgroundcolor=tipgreen!5,
+    frametitle={\colorbox{tipgreen}{\color{white}\,Practical Tip\,}},
+    frametitleaboveskip=-\ht\strutbox,
+    innertopmargin=0pt,
+}
+
+\mdfdefinestyle{hwspec}{
+    linecolor=codegray,
+    linewidth=1pt,
+    roundcorner=4pt,
+    backgroundcolor=black!3,
+    frametitle={\colorbox{codegray}{\color{white}\,Hardware Spec\,}},
+    frametitleaboveskip=-\ht\strutbox,
+    innertopmargin=0pt,
+}
+
+\mdfdefinestyle{insight}{
+    linecolor=goldamber,
+    linewidth=1.5pt,
+    roundcorner=4pt,
+    backgroundcolor=goldamber!5,
+    frametitle={\colorbox{goldamber}{\color{white}\,Insight\,}},
+    frametitleaboveskip=-\ht\strutbox,
+    innertopmargin=0pt,
+}
+
+% TikZ styles
+\tikzset{
+  smblock/.style={draw, rounded corners=2pt, fill=petscblue!10,
+    minimum width=1.8cm, minimum height=0.7cm, font=\footnotesize},
+  memblock/.style={draw, rounded corners=2pt, fill=orange!15,
+    minimum width=2.2cm, minimum height=0.7cm, font=\footnotesize},
+  warplane/.style={draw, fill=green!10, minimum width=0.35cm,
+    minimum height=0.35cm, font=\tiny, inner sep=1pt},
+  bankcolumn/.style={draw, fill=blue!8, minimum width=0.4cm,
+    minimum height=0.4cm, font=\tiny, inner sep=1pt},
+  dataarrow/.style={-{Stealth[length=2mm]}, thick},
+  gridcell/.style={draw, minimum size=0.5cm, font=\tiny},
+  halocell/.style={draw, minimum size=0.5cm, fill=red!15, font=\tiny},
+  activecell/.style={draw, minimum size=0.5cm, fill=green!15, font=\tiny},
+  figpanel/.style={draw=black!55, rounded corners=5pt, fill=black!2, line width=0.7pt},
+  figtitle/.style={font=\bfseries\small, align=center},
+  paneltitle/.style={font=\bfseries\footnotesize, align=center},
+  chip/.style={draw=black!45, rounded corners=3pt, line width=0.5pt, minimum height=0.6cm, inner sep=3pt, align=center},
+  smsched/.style={chip, fill=red!12},
+  smfp/.style={chip, fill=green!12},
+  smint/.style={chip, fill=cyan!12},
+  smtensor/.style={chip, fill=yellow!18},
+  smmisc/.style={chip, fill=orange!14},
+  smreg/.style={chip, fill=gray!12},
+  laneBox/.style={draw=black!45, rounded corners=2pt, line width=0.5pt, fill=green!10, minimum width=1.05cm, minimum height=0.56cm, inner sep=2pt, font=\scriptsize},
+  memBox/.style={draw=black!45, minimum width=0.42cm, minimum height=0.42cm, inner sep=1pt, font=\tiny},
+  threadBox/.style={draw=black!50, rounded corners=2pt, fill=yellow!18, minimum width=0.48cm, minimum height=0.48cm, inner sep=0pt},
+  stageBox/.style={draw=black!50, rounded corners=2pt, line width=0.55pt, minimum width=0.78cm, minimum height=0.46cm, inner sep=1pt, font=\scriptsize},
+  timelineActive/.style={draw=black!45, fill=green!22, line width=0.5pt},
+  timelineIf/.style={draw=black!45, fill=blue!24, line width=0.5pt},
+  timelineElse/.style={draw=black!45, fill=red!24, line width=0.5pt},
+  timelineMasked/.style={draw=black!35, fill=black!4, pattern=north east lines, pattern color=black!25, line width=0.5pt},
+}
+
+\usepackage{xspace}
+\tolerance=2000
+\emergencystretch=3em
+\hfuzz=0.5pt
+
+\title{\textbf{GPU Computing from Silicon to CUDA}\\
+\large A Practitioner's Guide for the NVIDIA RTX 2080 Ti}
+\author{Professor Vectorex Gradiens}
+\date{HPC Lab --- FS 2026}
+
+\hypersetup{
+    colorlinks=true,
+    linkcolor=blue,
+    filecolor=magenta,
+    urlcolor=cyan,
+    pdftitle={GPU Computing from Silicon to CUDA},
+    pdfpagemode=FullScreen,
+}
+
+% --- DOCUMENT START ---
+\begin{document}
+
+\maketitle
+\tableofcontents
+\newpage
+
+%=============================================================================
+\section{Why GPUs Exist: Latency vs.\ Throughput}
+\label{sec:why-gpus}
+%=============================================================================
+
+\subsection{The Fundamental Trade-Off}
+
+Every processor designer faces a choice: optimize for the time to complete \emph{one} task (latency), or optimize for the number of tasks completed per unit time (throughput). CPUs and GPUs represent opposite ends of this spectrum.
+
+\begin{definition}[Latency]
+The time elapsed from the start of a single operation to its completion, typically measured in nanoseconds or clock cycles.
+\end{definition}
+
+\begin{definition}[Throughput]
+The total number of operations completed per unit time, typically measured in GFLOP/s (giga floating-point operations per second) or GB/s.
+\end{definition}
+
+A CPU core is a \emph{latency-oriented} machine. It deploys large caches (often 10--30\,MB of L3), deep out-of-order execution pipelines, sophisticated branch predictors, and hardware prefetchers---all to make a single thread of execution as fast as possible. A modern CPU might have 8--16 such cores.
+
+A GPU is a \emph{throughput-oriented} machine. It trades away single-thread performance in exchange for massive parallelism: thousands of simple cores, shallow caches, minimal branch prediction, and the assumption that there are always enough threads in flight to hide memory latency by switching to another thread whose data has arrived.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[scale=0.85, every node/.style={font=\small}]
+  % CPU side
+  \node[font=\bfseries] at (2.5,5.2) {CPU (Latency-Oriented)};
+  \draw[thick, rounded corners] (0,-0.5) rectangle (5,5);
+  % Big cache
+  \draw[fill=blue!20, rounded corners] (0.3,2.8) rectangle (4.7,4.7);
+  \node at (2.5,4.2) {Large L3 Cache};
+  \node at (2.5,3.4) {(\textasciitilde 20 MB)};
+  % Few powerful cores
+  \foreach \x in {0.8, 2.0, 3.2, 4.2} {
+    \draw[fill=red!30, rounded corners] (\x-0.35,0.4) rectangle (\x+0.35,2.4);
+    \node[font=\tiny, rotate=90] at (\x,1.4) {OoO Core};
+  }
+  \node at (2.5,0) {4 cores, deep pipelines};
+
+  % GPU side
+  \node[font=\bfseries] at (9.5,5.2) {GPU (Throughput-Oriented)};
+  \draw[thick, rounded corners] (6.5,-0.5) rectangle (12.5,5);
+  % Small cache
+  \draw[fill=blue!10, rounded corners] (6.8,4.0) rectangle (12.2,4.7);
+  \node at (9.5,4.35) {Small L2 Cache (\textasciitilde 6 MB)};
+  % Many small cores
+  \foreach \x in {0,...,11} {
+    \foreach \y in {0,...,5} {
+      \draw[fill=green!25] (7.0+\x*0.43, 0.4+\y*0.55) rectangle
+                           (7.35+\x*0.43, 0.85+\y*0.55);
+    }
+  }
+  \node at (9.5,0) {Thousands of simple cores};
+\end{tikzpicture}
+\caption{CPU vs.\ GPU architecture philosophy. The CPU invests transistors in caches and control logic for single-thread speed; the GPU invests in arithmetic units for aggregate throughput.}
+\label{fig:cpu-vs-gpu}
+\end{figure}
+
+\subsection{SIMD vs.\ SIMT}
+
+\begin{definition}[SIMD (Single Instruction, Multiple Data)]
+A CPU executes one instruction that operates on a short vector of data elements simultaneously (e.g., AVX-512 processes 16 floats at once). The programmer or compiler must explicitly vectorize.
+\end{definition}
+
+\begin{definition}[SIMT (Single Instruction, Multiple Threads)]
+NVIDIA's execution model: a group of 32 threads called a \textbf{warp} executes the same instruction in lockstep, but each thread has its own registers and can follow independent control flow paths (at the cost of serialization; see Section~\ref{sec:warp-divergence}).
+\end{definition}
+
+The key distinction: in SIMD, a single thread processes a vector register. In SIMT, each lane is a genuine thread with its own program counter (logically, though physically they share one within a warp), stack, and register state.
+
+\subsection{Amdahl's Law for GPU Offloading}
+
+\begin{theorem}[Amdahl's Law]
+\label{thm:amdahl}
+If a fraction $f$ of a program's execution time is inherently serial, then the maximum speedup $S$ achievable by parallelizing the remaining fraction on $p$ processors is:
+\[
+  S(p) = \frac{1}{f + \frac{1 - f}{p}}.
+\]
+As $p \to \infty$, the speedup is bounded by $S_{\max} = 1/f$.
+\end{theorem}
+
+\begin{example}
+If 5\% of your application is serial ($f = 0.05$) and you offload the parallel portion to a GPU with effectively infinite parallelism, the maximum speedup is $1/0.05 = 20\times$. Reducing the serial fraction is often more impactful than adding more GPU cores.
+\end{example}
+
+\begin{mdframed}[style=warning]
+\vspace{4pt}
+Amdahl's Law accounts only for the \emph{computation} split. It ignores data transfer time between CPU and GPU (over PCIe), which can dominate for small problem sizes. A kernel that runs in 0.1\,ms but requires 5\,ms of data transfer yields no practical speedup.
+\end{mdframed}
+
+%=============================================================================
+\section{Inside the RTX 2080 Ti: Turing Architecture}
+\label{sec:turing}
+%=============================================================================
+
+\subsection{Streaming Multiprocessor Anatomy}
+
+The RTX 2080 Ti (TU102 die, Compute Capability 7.5) contains \textbf{68 Streaming Multiprocessors (SMs)}. Each SM is partitioned into 4 processing blocks (also called SM sub-partitions), each containing:
+
+\begin{mdframed}[style=hwspec]
+\vspace{4pt}
+\textbf{RTX 2080 Ti --- Per SM:}
+\begin{itemize}[nosep]
+  \item 64 FP32 (single-precision) CUDA cores
+  \item 64 INT32 cores (can execute concurrently with FP32 in Turing)
+  \item 8 Tensor Cores (mixed-precision matrix multiply-accumulate)
+  \item 1 RT Core (ray tracing, not used in general-purpose computing)
+  \item 8 Special Function Units (SFUs: sin, cos, reciprocal, sqrt)
+  \item 16 Load/Store units
+  \item 4 warp schedulers (1 per sub-partition), each issuing 1 instruction/cycle
+  \item 65,536 32-bit registers
+  \item Up to 64\,KB shared memory (configurable with L1 data cache)
+\end{itemize}
+\textbf{Full GPU:} $68 \times 64 = 4352$ FP32 CUDA cores. Base clock 1350\,MHz, boost $\sim$1545\,MHz. 11\,GB GDDR6, 616\,GB/s memory bandwidth.
+\end{mdframed}
+
+\begin{figure}[htbp]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[x=1.25cm,y=1.3cm]
+  \draw[figpanel] (0,0) rectangle (14,8.2);
+  \node[figtitle] at (7,7.75) {Streaming Multiprocessor (SM) --- Turing};
+  \draw[black!20] (0.45,7.35) -- (13.55,7.35);
+
+  \foreach \p/\x in {0/0.55, 1/3.85, 2/7.15, 3/10.45} {
+    \draw[draw=black!40, rounded corners=4pt, fill=white] (\x,0.7) rectangle ++(3.0,6.2);
+    \node[paneltitle] at (\x+1.5,6.62) {Sub-partition \p};
+    \node[smsched, text width=2.34cm] at (\x+1.5,5.8) {Warp Scheduler};
+    \node[smfp, text width=2.34cm] at (\x+1.5,4.95) {16 FP32 Cores};
+    \node[smint, text width=2.34cm] at (\x+1.5,4.10) {16 INT32 Cores};
+    \node[smtensor, text width=2.34cm] at (\x+1.5,3.25) {2 Tensor Cores};
+    \node[smmisc, text width=2.34cm] at (\x+1.5,2.40) {2 SFU, 4 LD/ST};
+    \node[smreg, text width=2.34cm] at (\x+1.5,1.55) {16,384 Registers};
+  }
+
+  \node[font=\footnotesize, text=black!70] at (7,0.32)
+    {4 sub-partitions together provide 64 FP32 + 64 INT32 cores, 8 Tensor Cores, 16 LD/ST units, and 65,536 registers.};
+\end{tikzpicture}
+}
+\caption{Internal structure of a single Turing SM with four sub-partitions. Each sub-partition has its own warp scheduler and execution units. The total per SM: 64 FP32 cores, 64 INT32 cores, 8 Tensor Cores, 8 SFU, 16 LD/ST, and 65,536 registers.}
+\label{fig:sm-anatomy}
+\end{figure}
+
+\subsection{Key Hardware Limits (Compute Capability 7.5)}
+
+These limits directly constrain kernel launch configurations and occupancy (Section~\ref{sec:occupancy}):
+
+\begin{center}
+\begin{tabular}{ll}
+\toprule
+\textbf{Resource} & \textbf{Limit} \\
+\midrule
+Max threads per block & 1024 \\
+Max threads per SM & 1024 (= 32 warps) \\
+Warp size & 32 \\
+Max blocks per SM & 16 \\
+Registers per SM & 65,536 \\
+Max registers per thread & 255 \\
+Shared memory per SM & 64\,KB (configurable split with L1) \\
+Max shared memory per block & 48\,KB (default; 64\,KB configurable) \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+%=============================================================================
+\section{The GPU Memory Hierarchy}
+\label{sec:memory-hierarchy}
+%=============================================================================
+
+Understanding the GPU memory hierarchy is the single most important factor in writing high-performance CUDA code. The bandwidth gap between shared memory and global memory is roughly 20--40$\times$.
+
+\subsection{Memory Spaces}
+
+\begin{definition}[Registers]
+Per-thread, on-chip storage. The fastest memory (zero extra latency for operands). Each SM on the RTX 2080 Ti has 65,536 32-bit registers. A thread can use up to 255 registers; exceeding this causes \emph{register spilling} to local memory (actually global memory---very slow).
+\end{definition}
+
+\begin{definition}[Shared Memory]
+Per-block, on-chip scratchpad. Declared with \lstinline{__shared__}. Accessible by all threads in a block. Organized into \textbf{32 banks}, each 4 bytes wide. Latency $\sim$20--30 cycles (compared to $\sim$400--600 for global memory). Capacity: up to 64\,KB per SM on Turing.
+\end{definition}
+
+\begin{definition}[Global Memory]
+Off-chip DRAM (GDDR6 on RTX 2080 Ti). 11\,GB capacity. Bandwidth $\sim$616\,GB/s peak. Latency $\sim$400--600 cycles. Accessed via 32-byte cache lines through the L2 cache.
+\end{definition}
+
+\begin{definition}[Constant Memory]
+64\,KB total, cached. Optimized for broadcast: when all threads in a warp read the \emph{same} address, it is served in one transaction. If threads read different addresses, accesses serialize.
+\end{definition}
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[x=0.9cm, y=1.2cm, every node/.style={font=\scriptsize, align=center}]
+  % Registers
+  \draw[fill=green!30, rounded corners] (0,6) rectangle (10,7);
+  \node[text width=9.2cm] at (5,6.5) {\textbf{Registers}\\(per thread, $\sim$0 extra latency, 255 max/thread)};
+
+  % Shared memory
+  \draw[fill=yellow!25, rounded corners] (0,4.5) rectangle (10,5.5);
+  \node[text width=9.2cm] at (5,5.0) {\textbf{Shared Memory}\\(per block, $\sim$20 cycles, up to 64 KB/SM)};
+
+  % L1 cache
+  \draw[fill=orange!15, rounded corners] (0,3.2) rectangle (10,4.2);
+  \node[text width=9.2cm] at (5,3.7) {\textbf{L1 Cache / Tex Cache}\\(per SM, configurable with shared mem)};
+
+  % L2 cache
+  \draw[fill=red!15, rounded corners] (0,1.9) rectangle (10,2.9);
+  \node[text width=9.2cm] at (5,2.4) {\textbf{L2 Cache}\\(shared across all SMs, 5.5 MB)};
+
+  % Global memory
+  \draw[fill=red!30, rounded corners] (0,0.3) rectangle (10,1.6);
+  \node[text width=9.2cm] at (5,1.15) {\textbf{Global Memory --- GDDR6}\\(11 GB, $\sim$400--600 cycles)};
+  \node[font=\scriptsize] at (5,0.55) {Peak bandwidth: 616 GB/s};
+
+  % Arrows showing latency increase
+  \draw[dataarrow, line width=1.5pt, red!60!black] (10.5,6.5) -- (10.5,1.0);
+  \node[rotate=-90, font=\footnotesize] at (11.2,3.8) {Increasing latency \& capacity};
+  \draw[dataarrow, line width=1.5pt, green!60!black] (10.5,1.0) -- (10.5,6.5);
+\end{tikzpicture}
+\caption{GPU memory hierarchy. Speed decreases and capacity increases from top to bottom. The programmer's goal: keep data in registers and shared memory as much as possible.}
+\label{fig:mem-hierarchy}
+\end{figure}
+
+\subsection{Coalesced Memory Access}
+
+\begin{mdframed}[style=keyconcept]
+\vspace{4pt}
+\textbf{Memory coalescing} is the hardware's ability to combine multiple thread memory requests within a warp into a minimal number of cache line (32-byte or 128-byte sector) transactions. When 32 threads in a warp access 32 consecutive 4-byte words, the hardware serves this with a single 128-byte transaction. When threads access scattered addresses, each thread may trigger a separate transaction, wasting bandwidth by up to $32\times$.
+\end{mdframed}
+
+\begin{figure}[htbp]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[x=1.7cm,y=1cm]
+  \draw[figpanel] (0,0) rectangle (15.4,4.9);
+  \draw[black!15] (7.7,0.4) -- (7.7,4.5);
+
+  \node[figtitle] at (3.85,4.35) {Coalesced Access};
+  \node[font=\footnotesize, text=black!70] at (3.85,3.95) {1 memory transaction};
+  \node[figtitle] at (11.55,4.35) {Stride-2 Access};
+  \node[font=\footnotesize, text=black!70] at (11.55,3.95) {2 transactions, 50\% useful payload};
+
+  \foreach \i in {0,...,7} {
+    \node[laneBox] (ct\i) at (0.95+0.72*\i,3.1) {T\i};
+    \node[memBox, fill=green!16] (cm\i) at (0.95+0.72*\i,1.95) {\i};
+    \draw[-{Stealth[length=1.8mm]}, line width=0.7pt, green!55!black] (ct\i.south) -- (cm\i.north);
+  }
+  \draw[rounded corners=3pt, draw=green!50!black, fill=green!8, line width=0.7pt]
+    (0.58,1.45) rectangle (6.42,1.78);
+  \node[font=\footnotesize, text=green!40!black] at (3.50,1.18) {one contiguous 128-byte sector};
+  \node[font=\footnotesize] at (3.50,0.72) {Thread $i$ reads $\texttt{base}+i$};
+
+  \foreach \i in {0,...,7} {
+    \node[laneBox] (st\i) at (8.75+0.72*\i,3.1) {T\i};
+  }
+  \foreach \i in {0,...,15} {
+    \pgfmathtruncatemacro{\used}{mod(\i,2)==0 ? 1 : 0}
+    \ifnum\used=1
+      \node[memBox, fill=yellow!20] (sm\i) at (8.35+0.36*\i,1.95) {\i};
+    \else
+      \node[memBox, fill=black!6] (sm\i) at (8.35+0.36*\i,1.95) {\i};
+    \fi
+  }
+  \foreach \i in {0,...,7} {
+    \pgfmathtruncatemacro{\target}{2*\i}
+    \draw[-{Stealth[length=1.8mm]}, line width=0.7pt, orange!80!black] (st\i.south) -- (sm\target.north);
+  }
+  \draw[rounded corners=3pt, draw=orange!70!black, fill=orange!8, line width=0.7pt]
+    (8.06,1.45) rectangle (10.95,1.78);
+  \draw[rounded corners=3pt, draw=orange!70!black, fill=orange!8, line width=0.7pt]
+    (10.95,1.45) rectangle (13.84,1.78);
+  \node[font=\footnotesize, text=orange!60!black] at (10.95,1.18) {two sectors fetched};
+  \node[font=\footnotesize] at (11.00,0.72) {Thread $i$ reads $\texttt{base}+2i$; odd slots are wasted};
+\end{tikzpicture}
+}
+\caption{Coalesced vs.\ strided memory access. Left: thread $i$ accesses element $i$ (consecutive), yielding one 128-byte transaction. Right: stride-2 access loads two 128-byte cache lines but uses only half the data.}
+\label{fig:coalescing}
+\end{figure}
+
+\subsection{Shared Memory Bank Conflicts}
+
+Shared memory is divided into 32 banks. Successive 4-byte words map to successive banks (word $k$ resides in bank $k \bmod 32$). When two threads in the same warp access \emph{different} words in the \emph{same} bank, the accesses serialize---this is a \textbf{bank conflict}.
+
+\begin{mdframed}[style=warning]
+\vspace{4pt}
+A 32-way bank conflict (all threads hitting the same bank but different words) serializes into 32 sequential accesses, destroying the shared memory advantage. The exception: when all threads read the \emph{same} address, a \textbf{broadcast} occurs at no extra cost.
+\end{mdframed}
+
+%=============================================================================
+\section{The CUDA Execution Model}
+\label{sec:execution-model}
+%=============================================================================
+
+\subsection{Thread Hierarchy}
+
+CUDA organizes parallel work into a three-level hierarchy:
+
+\begin{definition}[Thread]
+The finest unit of execution. Each thread has a unique index within its block: \lstinline{threadIdx.x}, \lstinline{threadIdx.y}, \lstinline{threadIdx.z}.
+\end{definition}
+
+\begin{definition}[Warp]
+A group of 32 consecutive threads that execute in lockstep on an SM sub-partition. The warp is the actual unit of scheduling.
+\end{definition}
+
+\begin{definition}[Block (Thread Block)]
+A group of up to 1024 threads that execute on a single SM and can cooperate via shared memory and \lstinline{__syncthreads()}. Blocks are identified by \lstinline{blockIdx.x/y/z}.
+\end{definition}
+
+\begin{definition}[Grid]
+The collection of all blocks launched by a single kernel invocation. Grid dimensions are specified at launch time.
+\end{definition}
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[x=1.15cm,y=1.15cm]
+  \draw[figpanel] (0,0) rectangle (11.6,7.4);
+  \node[figtitle, anchor=west] at (0.45,6.98) {Grid};
+
+  \foreach \bx/\by/\label in {1.0/4.0/Block(0{,}0), 4.50/4.0/Block(1{,}0), 7.90/4.0/Block(2{,}0),
+                              1.0/0.9/Block(0{,}1), 4.50/0.9/Block(1{,}1), 7.90/0.9/Block(2{,}1)} {
+    \draw[draw=black!45, rounded corners=4pt, fill=green!10] (\bx,\by) rectangle ++(2.8,2.45);
+    \node[paneltitle] at (\bx+1.40,\by+2.08) {\label};
+    \foreach \tx in {0,...,3} {
+      \foreach \ty in {0,...,2} {
+        \node[threadBox] at (\bx+0.5+0.58*\tx,\by+0.32+0.60*\ty) {};
+      }
+    }
+  }
+
+%   \draw[-{Stealth[length=2mm]}, line width=0.75pt, black!70] (11.3,0.55) -- (12.0,0.55);
+%   \node[font=\footnotesize, anchor=west] at (12.05,0.55) {$x$};
+%   \draw[-{Stealth[length=2mm]}, line width=0.75pt, black!70] (11.3,0.55) -- (11.3,1.25);
+%   \node[font=\footnotesize, anchor=south] at (11.3,1.32) {$y$};
+  \node[font=\footnotesize, text=black!70] at (5.8,0.32) {Each block contains a $4\times 3$ thread tile; the full launch is a $3\times 2$ block grid.};
+\end{tikzpicture}
+\caption{CUDA thread hierarchy: a grid of blocks, each block containing threads. This example shows a $3\times 2$ grid of blocks, each with $4\times 3$ threads.}
+\label{fig:thread-hierarchy}
+\end{figure}
+
+\subsection{Computing Global Thread Indices}
+
+For a 1D grid of 1D blocks:
+\begin{equation}
+\texttt{globalIdx} = \texttt{blockIdx.x} \times \texttt{blockDim.x} + \texttt{threadIdx.x}
+\label{eq:global-idx-1d}
+\end{equation}
+
+For a 2D grid of 2D blocks processing a row-major matrix of width $W$:
+\begin{align}
+\texttt{col} &= \texttt{blockIdx.x} \times \texttt{blockDim.x} + \texttt{threadIdx.x} \\
+\texttt{row} &= \texttt{blockIdx.y} \times \texttt{blockDim.y} + \texttt{threadIdx.y} \\
+\texttt{globalIdx} &= \texttt{row} \times W + \texttt{col}
+\label{eq:global-idx-2d}
+\end{align}
+
+\subsection{Hardware Scheduling}
+
+When a kernel is launched, the CUDA runtime distributes blocks to SMs. Each SM can host multiple blocks concurrently, limited by resources (registers, shared memory, warp slots). Within an SM, the warp schedulers select a ready warp each cycle and issue its next instruction. This rapid warp switching is the primary mechanism for hiding memory latency: while warp $A$ waits for a global memory load, warps $B$, $C$, $D$ can execute.
+
+%=============================================================================
+\section{CUDA C++ Language Extensions}
+\label{sec:cuda-extensions}
+%=============================================================================
+
+\subsection{Function Qualifiers}
+
+\begin{center}
+\begin{adjustbox}{max width=\linewidth}
+\begin{tabular}{lll}
+\toprule
+\textbf{Qualifier} & \textbf{Callable from} & \textbf{Executes on} \\
+\midrule
+\texttt{\_\_global\_\_} & Host (and device for dynamic parallelism) & Device \\
+\texttt{\_\_device\_\_} & Device only & Device \\
+\texttt{\_\_host\_\_}   & Host only & Host \\
+\texttt{\_\_host\_\_ \_\_device\_\_} & Both & Both (compiled twice) \\
+\bottomrule
+\end{tabular}
+\end{adjustbox}
+\end{center}
+
+A \lstinline{__global__} function (a \emph{kernel}) must return \lstinline{void}. It is launched asynchronously from the host with the triple-chevron syntax:
+
+\begin{lstlisting}[caption={Kernel launch syntax}, label={lst:launch-syntax}]
+// Launch with gridDim blocks of blockDim threads each
+myKernel<<<gridDim, blockDim>>>(arg1, arg2, ...);
+// Optionally: <<<gridDim, blockDim, sharedMemBytes, stream>>>
+\end{lstlisting}
+
+\subsection{Shared Memory Declaration}
+
+\begin{lstlisting}[caption={Static vs.\ dynamic shared memory}, label={lst:shared-mem}]
+__global__ void kernel_static() {
+    __shared__ float smem[256];  // Size known at compile time
+    // ...
+}
+
+__global__ void kernel_dynamic() {
+    extern __shared__ float smem[];  // Size set at launch
+    // ...
+}
+// Launch: kernel_dynamic<<<grid, block, 256*sizeof(float)>>>();
+\end{lstlisting}
+
+%=============================================================================
+\section{Memory Management: Allocation, Transfer, and Initialization}
+\label{sec:mem-management}
+%=============================================================================
+
+\subsection{The Basic Pattern}
+
+Every CUDA program follows a common workflow: allocate device memory, transfer data from host to device, launch the kernel, transfer results back, and free memory.
+
+\begin{lstlisting}[caption={Complete CUDA memory management pattern with error checking}, label={lst:mem-pattern}]
+#include <cstdio>
+#include <cstdlib>
+
+// Error-checking macro
+#define CUDA_CHECK(call) do {                                  
+    cudaError_t err = (call);                                  
+    if (err != cudaSuccess) {                                 
+        fprintf(stderr, "CUDA error at %s:%d: %s\n",          
+                __FILE__, __LINE__, cudaGetErrorString(err));  
+        exit(EXIT_FAILURE);                                   
+    }                                                          
+} while(0)
+
+__global__ void saxpy(int n, float a, const float *x, float *y) {
+    int i = blockIdx.x * blockDim.x + threadIdx.x;
+    if (i < n) y[i] = a * x[i] + y[i];
+}
+
+int main() {
+    int n = 1 << 20;  // 1M elements
+    size_t bytes = n * sizeof(float);
+
+    // Host allocation
+    float *h_x = (float*)malloc(bytes);
+    float *h_y = (float*)malloc(bytes);
+    for (int i = 0; i < n; i++) { h_x[i] = 1.0f; h_y[i] = 2.0f; }
+
+    // Device allocation
+    float *d_x, *d_y;
+    CUDA_CHECK(cudaMalloc(&d_x, bytes));
+    CUDA_CHECK(cudaMalloc(&d_y, bytes));
+
+    // Host -> Device transfer
+    CUDA_CHECK(cudaMemcpy(d_x, h_x, bytes, cudaMemcpyHostToDevice));
+    CUDA_CHECK(cudaMemcpy(d_y, h_y, bytes, cudaMemcpyHostToDevice));
+
+    // Launch kernel
+    int blockSize = 256;
+    int gridSize = (n + blockSize - 1) / blockSize;
+    saxpy<<<gridSize, blockSize>>>(n, 2.0f, d_x, d_y);
+    CUDA_CHECK(cudaGetLastError());  // Check launch errors
+
+    // Device -> Host transfer
+    CUDA_CHECK(cudaMemcpy(h_y, d_y, bytes, cudaMemcpyDeviceToHost));
+
+    // Verify
+    printf("y[0] = %f (expected 4.0)\n", h_y[0]);
+
+    // Cleanup
+    CUDA_CHECK(cudaFree(d_x));
+    CUDA_CHECK(cudaFree(d_y));
+    free(h_x); free(h_y);
+    return 0;
+}
+\end{lstlisting}
+
+\subsection{Pinned Memory and Unified Memory}
+
+\begin{mdframed}[style=tip]
+\vspace{4pt}
+\textbf{Pinned (page-locked) memory} allocated with \lstinline{cudaMallocHost} cannot be swapped to disk by the OS. This enables DMA transfers between host and device, roughly doubling PCIe transfer bandwidth (from $\sim$6\,GB/s to $\sim$12\,GB/s on PCIe 3.0 x16). Use it when transfer time dominates. Downside: it reduces available host memory for other processes.
+
+\textbf{Unified Memory} (\lstinline{cudaMallocManaged}) provides a single pointer accessible from both host and device. The CUDA runtime automatically migrates pages on demand. Convenient for prototyping, but can incur page-fault overhead that hurts performance in production code.
+\end{mdframed}
+
+%=============================================================================
+\section{Error Handling and Defensive Programming}
+\label{sec:error-handling}
+%=============================================================================
+
+All CUDA API calls return a \lstinline{cudaError_t}. Kernel launches do not return errors directly; errors are \emph{sticky}: once set, they persist until explicitly retrieved.
+
+\begin{mdframed}[style=warning]
+\vspace{4pt}
+Because kernel launches are asynchronous, a launch error may not surface until the next synchronization point. The call to \lstinline{cudaGetLastError()} retrieves and \emph{clears} the last error. If you forget to check it, subsequent API calls may fail with misleading error codes. During debugging, insert \lstinline{cudaDeviceSynchronize()} after every kernel launch to force errors to surface immediately.
+\end{mdframed}
+
+Common error codes and their typical causes:
+\begin{center}
+\begin{adjustbox}{max width=\linewidth}
+\begin{tabular}{ll}
+\toprule
+\textbf{Error} & \textbf{Common Cause} \\
+\midrule
+\texttt{cudaErrorInvalidConfiguration} & Block size > 1024, or exceeds SM limits \\
+\texttt{cudaErrorInvalidValue} & Null pointer or invalid argument to API \\
+\texttt{cudaErrorMemoryAllocation} & Device out of memory \\
+\texttt{cudaErrorIllegalAddress} & Out-of-bounds access in kernel \\
+\texttt{cudaErrorLaunchTimeout} & Kernel exceeded watchdog timer (display GPU) \\
+\bottomrule
+\end{tabular}
+\end{adjustbox}
+\end{center}
+
+%=============================================================================
+\section{Thread Synchronization and Cooperation}
+\label{sec:synchronization}
+%=============================================================================
+
+\subsection{Block-Level Synchronization: \texttt{\_\_syncthreads()}}
+
+\lstinline{__syncthreads()} is a barrier: all threads in a block must reach it before any thread can proceed past it.
+
+\begin{mdframed}[style=warning]
+\vspace{4pt}
+\textbf{Deadlock hazard:} If \lstinline{__syncthreads()} is placed inside a branch that not all threads take, some threads will never reach the barrier, and the block will deadlock forever.
+\begin{lstlisting}[numbers=none, basicstyle=\ttfamily\scriptsize]
+if (threadIdx.x < 16) {
+    smem[threadIdx.x] = data;
+    __syncthreads();  // DEADLOCK: threads >= 16 never reach this
+}
+\end{lstlisting}
+The correct pattern is to move \lstinline{__syncthreads()} outside the branch so all threads encounter it.
+\end{mdframed}
+
+\subsection{Atomic Operations}
+
+Atomics guarantee read-modify-write indivisibility for a single memory location. They are essential when multiple threads update the same variable but come at a performance cost: contended atomics effectively serialize.
+
+\begin{center}
+\begin{adjustbox}{max width=\linewidth}
+\begin{tabular}{lll}
+\toprule
+\textbf{Function} & \textbf{Types} & \textbf{Min CC} \\
+\midrule
+\texttt{atomicAdd} & \texttt{int}, \texttt{unsigned}, \texttt{float} & 2.0 \\
+\texttt{atomicAdd} & \texttt{double} & 6.0 \\
+\texttt{atomicMax/Min} & \texttt{int}, \texttt{unsigned} & 2.0 \\
+\texttt{atomicCAS} & \texttt{int}, \texttt{unsigned long long} & 2.0 \\
+\bottomrule
+\end{tabular}
+\end{adjustbox}
+\end{center}
+
+\subsection{Warp-Level Primitives}
+
+Warp shuffle operations allow threads within a warp to read each other's registers \emph{without} going through shared memory.
+
+\begin{definition}[Warp Shuffle Down]
+\lstinline{__shfl_down_sync(mask, val, delta)} returns the value of \lstinline{val} held by the thread whose lane ID is \lstinline{laneId + delta}. The \lstinline{mask} parameter specifies which threads participate (typically \lstinline{0xFFFFFFFF} for full warp).
+\end{definition}
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[x=1.15cm,y=1.2cm]
+  \draw[figpanel] (0,0) rectangle (11.6,3.9);
+  \node[figtitle] at (5.8,3.35) {\texttt{\_\_shfl\_down\_sync(0xFF, val, 2)}};
+  \draw[black!18] (0.45,2.85) -- (11.15,2.85);
+
+  \foreach \i in {0,...,7} {
+    \node[laneBox, minimum width=1.28cm, minimum height=0.72cm] (L\i) at (1.35+1.3*\i,2.2) {Lane \i};
+    \node[font=\scriptsize, text=black!75] at (1.35+1.3*\i,1.5) {$v_\i$};
+  }
+  \foreach \i in {0,...,5} {
+    \pgfmathtruncatemacro{\src}{\i+2}
+    \draw[-{Stealth[length=1.8mm]}, line width=0.75pt, blue!70]
+      (L\src.south) to[out=-105,in=-75] (L\i.south);
+  }
+  \draw[draw=black!40, dashed] (8.5,1.25) rectangle (11.1,2.7);
+  \node[font=\footnotesize, text=black!70, text width=2.8cm, align=center] at (10.2,0.85) {lanes 6--7 read undefined data};
+  \node[font=\footnotesize] at (6.4,0.34) {Lane $i$ receives the register value currently held by lane $i+2$.};
+\end{tikzpicture}
+\caption{\lstinline{__shfl_down_sync} with delta=2: each thread receives the register value from the thread 2 lanes ahead. Threads at the end of the warp receive undefined values.}
+\label{fig:shfl-down}
+\end{figure}
+
+%=============================================================================
+\section{Parallel Reduction: From Naive to Optimal}
+\label{sec:reduction}
+%=============================================================================
+
+\subsection{The Problem: Dot Product}
+
+Given two vectors $\mathbf{x}, \mathbf{y} \in \mathbb{R}^n$, compute $s = \sum_{i=0}^{n-1} x_i \cdot y_i$. This is a \emph{reduction}: $n$ values collapsed into one. The challenge is doing this in parallel.
+
+\subsection{Level 0: One Atomic Per Thread (Terrible)}
+
+\begin{lstlisting}[caption={Level 0 reduction---one atomic per element (do not use)}, label={lst:red-level0}]
+__global__ void dot_level0(int n, const float *x, const float *y,
+                           float *result) {
+    int i = blockIdx.x * blockDim.x + threadIdx.x;
+    if (i < n)
+        atomicAdd(result, x[i] * y[i]);  // n atomic operations!
+}
+\end{lstlisting}
+
+This launches $n$ atomic additions to the same global memory address. Each atomic serializes, turning an $\mathcal{O}(n)$ operation into an $\mathcal{O}(n)$ \emph{sequential} bottleneck with the overhead of atomic contention. On the RTX 2080 Ti, this achieves less than 1\% of peak bandwidth.
+
+\subsection{Level 2: Block-Level Shared Memory Reduction}
+
+\begin{lstlisting}[caption={Level 2---shared memory tree reduction with one atomic per block}, label={lst:red-level2}]
+__global__ void dot_level2(int n, const float *x, const float *y,
+                           float *result) {
+    __shared__ float smem[256];
+    int tid = threadIdx.x;
+    int i = blockIdx.x * blockDim.x + threadIdx.x;
+
+    // Grid-stride accumulation into local variable
+    float local_sum = 0.0f;
+    for (int idx = i; idx < n; idx += blockDim.x * gridDim.x)
+        local_sum += x[idx] * y[idx];
+
+    smem[tid] = local_sum;
+    __syncthreads();
+
+    // Tree reduction in shared memory
+    for (int s = blockDim.x / 2; s > 0; s >>= 1) {
+        if (tid < s)
+            smem[tid] += smem[tid + s];
+        __syncthreads();
+    }
+
+    // One atomic per block
+    if (tid == 0)
+        atomicAdd(result, smem[0]);
+}
+\end{lstlisting}
+
+\begin{figure}[htbp]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[x=1.2cm,y=1.1cm]
+  \draw[figpanel] (-0.8,0) rectangle (10.5,5.95);
+  \foreach \i in {0,...,7} {
+    \node[stageBox, fill=green!18] (a\i) at (1.5+1.1*\i,1.0) {$s_\i$};
+  }
+  \foreach \i in {0,...,3} {
+    \pgfmathtruncatemacro{\l}{2*\i}
+    \pgfmathtruncatemacro{\r}{2*\i+1}
+    \node[stageBox, fill=yellow!25] (b\i) at (2.05+2.2*\i,2.25) {};
+    \draw[-{Stealth[length=1.8mm]}, line width=0.7pt] (a\l.north) -- (b\i.south);
+    \draw[-{Stealth[length=1.8mm]}, line width=0.7pt] (a\r.north) -- (b\i.south);
+  }
+  \foreach \i in {0,...,1} {
+    \pgfmathtruncatemacro{\l}{2*\i}
+    \pgfmathtruncatemacro{\r}{2*\i+1}
+    \node[stageBox, fill=orange!25] (c\i) at (3.15+4.4*\i,3.55) {};
+    \draw[-{Stealth[length=1.8mm]}, line width=0.7pt] (b\l.north) -- (c\i.south);
+    \draw[-{Stealth[length=1.8mm]}, line width=0.7pt] (b\r.north) -- (c\i.south);
+  }
+  \node[stageBox, fill=red!22, minimum width=0.95cm] (d0) at (5.35,4.85) {$\Sigma$};
+  \draw[-{Stealth[length=1.8mm]}, line width=0.7pt] (c0.north) -- (d0.south);
+  \draw[-{Stealth[length=1.8mm]}, line width=0.7pt] (c1.north) -- (d0.south);
+
+  \node[font=\footnotesize, anchor=east] at (0.35,1.0) {Step 0};
+  \node[font=\footnotesize, anchor=east] at (0.35,2.25) {Step 1};
+  \node[font=\footnotesize, anchor=east] at (0.35,3.55) {Step 2};
+  \node[font=\footnotesize, anchor=east] at (0.35,4.85) {Step 3};
+\end{tikzpicture}
+}
+\caption{Binary tree reduction for 8 elements. At each step, the number of active threads halves. After $\log_2(n)$ steps, thread 0 holds the final sum.}
+\label{fig:reduction-tree}
+\end{figure}
+
+\subsection{Level 3: Warp Shuffle Final Stage}
+
+For the last 32 elements (one warp), we can replace shared memory reduction with warp shuffles, avoiding the cost of \lstinline{__syncthreads()}:
+
+\begin{lstlisting}[caption={Warp-level reduction using shuffles}, label={lst:warp-reduce}]
+__device__ float warp_reduce(float val) {
+    for (int offset = 16; offset > 0; offset >>= 1)
+        val += __shfl_down_sync(0xFFFFFFFF, val, offset);
+    return val;  // Only lane 0 has the correct total
+}
+\end{lstlisting}
+
+%=============================================================================
+\section{Grid-Stride Loops}
+\label{sec:grid-stride}
+%=============================================================================
+
+\begin{mdframed}[style=keyconcept]
+\vspace{4pt}
+A \textbf{grid-stride loop} decouples the problem size $N$ from the launch configuration:
+\begin{lstlisting}[numbers=none, basicstyle=\ttfamily\scriptsize]
+int idx = blockIdx.x * blockDim.x + threadIdx.x;
+int stride = blockDim.x * gridDim.x;
+for (int i = idx; i < N; i += stride) {
+    // process element i
+}
+\end{lstlisting}
+This pattern has three key advantages: (1)~it handles any $N$ regardless of grid size, (2)~it enables thread-local accumulation (each thread processes multiple elements into a register before writing), and (3)~it amortizes kernel launch overhead.
+\end{mdframed}
+
+Without a grid-stride loop, you must launch exactly $\lceil N / \texttt{blockDim} \rceil$ blocks. For large $N$ this may exceed hardware limits. With a grid-stride loop, you launch a \emph{fixed} number of blocks (e.g., enough to fill the GPU) and each thread processes multiple elements.
+
+%=============================================================================
+\section{Occupancy and Launch Configuration}
+\label{sec:occupancy}
+%=============================================================================
+
+\begin{definition}[Occupancy]
+The ratio of active warps on an SM to the maximum number of warps the SM can support. For the RTX 2080 Ti, the maximum is 32 warps per SM (= 1024 threads).
+\[
+\text{Occupancy} = \frac{\text{Active warps per SM}}{32}
+\]
+\end{definition}
+
+Three resources compete to limit occupancy:
+
+\begin{enumerate}[nosep]
+\item \textbf{Threads per block:} If your block has 256 threads (= 8 warps) and the SM supports 32 warps, you could fit 4 blocks ($4 \times 8 = 32$ warps $\Rightarrow$ 100\% occupancy).
+
+\item \textbf{Registers per thread:} The SM has 65,536 registers. If a kernel uses 64 registers per thread, each block of 256 threads needs $256 \times 64 = 16{,}384$ registers. You can fit $65{,}536 / 16{,}384 = 4$ blocks $\Rightarrow$ 100\% occupancy.
+
+\item \textbf{Shared memory per block:} With 64\,KB available and a kernel using 16\,KB per block, you can fit 4 blocks. With 48\,KB per block, only 1 block $\Rightarrow$ 25\% occupancy.
+\end{enumerate}
+
+\begin{mdframed}[style=insight]
+\vspace{4pt}
+\textbf{100\% occupancy is not always optimal.} Higher occupancy means more warps competing for the same cache, register file, and shared memory. Sometimes a kernel with 50\% occupancy that uses twice as many registers (avoiding spills) or more shared memory (enabling data reuse) outperforms a 100\%-occupancy version. Occupancy is a \emph{necessary condition} for latency hiding, not a sufficient condition for peak performance.
+\end{mdframed}
+
+\begin{example}[Occupancy Calculation]
+Consider a kernel using 40 registers/thread, 8\,KB shared memory/block, launched with 128 threads/block on the RTX 2080 Ti.
+
+\textbf{Thread limit:} $\lfloor 1024 / 128 \rfloor = 8$ blocks, but max 16 blocks/SM, so 8 blocks possible $\Rightarrow$ $8 \times 4 = 32$ warps.
+
+\textbf{Register limit:} $128 \times 40 = 5120$ registers/block. $\lfloor 65536 / 5120 \rfloor = 12$ blocks $\Rightarrow$ $12 \times 4 = 48$ warps (but capped at 32).
+
+\textbf{Shared memory limit:} $\lfloor 65536 / 8192 \rfloor = 8$ blocks $\Rightarrow$ $8 \times 4 = 32$ warps.
+
+\textbf{Result:} $\min(32, 32, 32) / 32 = 100\%$ occupancy. The binding constraint is threads per block and shared memory (tied).
+\end{example}
+
+%=============================================================================
+\section{Warp Divergence}
+\label{sec:warp-divergence}
+%=============================================================================
+
+\subsection{The SIMT Execution Rule}
+
+All 32 threads in a warp execute the \emph{same} instruction at any given cycle. When threads within a warp take different branches of an \lstinline{if}-\lstinline{else}, the hardware \textbf{serializes}: it first executes the \lstinline{if}-branch with the non-taken threads masked off, then executes the \lstinline{else}-branch with the other threads masked. Both paths execute, and the total time is the sum of both paths.
+
+\begin{figure}[htbp]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[x=1.15cm,y=1.1cm]
+  \draw[figpanel] (0,-0.4) rectangle (12.8,6.9);
+  \node[figtitle] at (6.4,6.35) {Warp Divergence Timeline};
+
+  \node[paneltitle] at (2.3,5.68) {Common};
+  \node[paneltitle] at (5.3,5.68) {\texttt{if} path};
+  \node[paneltitle] at (8.3,5.68) {\texttt{else} path};
+  \node[paneltitle] at (11.1,5.68) {Reconverge};
+
+  \foreach \i in {0,...,7} {
+    \pgfmathsetmacro{\y}{4.95-0.56*\i}
+    \node[font=\footnotesize, anchor=east] at (1.05,\y) {Lane \i};
+    \draw[timelineActive] (1.25,\y-0.18) rectangle (3.35,\y+0.18);
+    \ifodd\i
+      \draw[timelineMasked] (4.05,\y-0.18) rectangle (6.15,\y+0.18);
+      \draw[timelineElse] (7.05,\y-0.18) rectangle (9.15,\y+0.18);
+    \else
+      \draw[timelineIf] (4.05,\y-0.18) rectangle (6.15,\y+0.18);
+      \draw[timelineMasked] (7.05,\y-0.18) rectangle (9.15,\y+0.18);
+    \fi
+    \draw[timelineActive] (9.95,\y-0.18) rectangle (12.05,\y+0.18);
+  }
+
+  \draw[-{Stealth[length=2mm]}, line width=0.75pt, black!70] (1.2,0.15) -- (11.5,0.15);
+  \node[font=\footnotesize, anchor=west] at (11.80,0.15) {time};
+  \draw[timelineMasked] (1.4,0.4) rectangle (2.35,0.66);
+  \node[font=\footnotesize, anchor=west] at (2.55,0.50) {masked lane (idle during this phase)};
+\end{tikzpicture}
+}
+\caption{Warp divergence: when threads 0,2,4,6 take the \lstinline{if} path and threads 1,3,5,7 take the \lstinline{else} path, both paths execute serially. Hatched lanes are masked (idle but consuming a time slot).}
+\label{fig:divergence-timeline}
+\end{figure}
+
+\begin{mdframed}[style=warning]
+\vspace{4pt}
+\textbf{Counter-example that destroys 50\% throughput:}
+\begin{lstlisting}[numbers=none, basicstyle=\ttfamily\scriptsize]
+if (threadIdx.x % 2 == 0)
+    output[i] = expensive_function_A(input[i]);
+else
+    output[i] = expensive_function_B(input[i]);
+\end{lstlisting}
+Every warp diverges: even-lane threads compute \texttt{A} while odd-lane threads are masked, then vice versa. If \texttt{A} and \texttt{B} take equal time, the warp takes $2\times$ longer than a non-divergent version. \textbf{Fix:} sort data so that consecutive threads take the same branch, or use branch-free arithmetic (\lstinline{a*cond + b*(1-cond)}).
+\end{mdframed}
+
+%=============================================================================
+\section{Stencil Computations on GPUs}
+\label{sec:stencil}
+%=============================================================================
+
+\subsection{The 5-Point Laplacian}
+
+The 2D discrete Laplacian on a grid with spacing $h$ is:
+\begin{equation}
+(\nabla^2 u)_{i,j} \approx \frac{u_{i-1,j} + u_{i+1,j} + u_{i,j-1} + u_{i,j+1} - 4\,u_{i,j}}{h^2}
+\label{eq:5pt-laplacian}
+\end{equation}
+
+Each grid point reads 5 values and performs 5 floating-point operations, giving an operational intensity of $5 \text{ FLOP} / (5 \times 4 \text{ bytes}) = 0.25$ FLOP/byte for FP32 (without cache reuse), which is deeply memory-bound.
+
+\subsection{Row-Major vs.\ Column-Major and Coalescing}
+
+\begin{mdframed}[style=insight]
+\vspace{4pt}
+In \textbf{row-major} storage (C default), element $(i, j)$ is stored at offset $i \cdot N_{\text{cols}} + j$. Consecutive threads should vary in $j$ (the column index) to achieve coalesced access. In \textbf{column-major} storage (Fortran, some HPC codes), element $(i, j)$ is stored at offset $j \cdot N_{\text{rows}} + i$. Here, consecutive threads should vary in $i$ (the row index) to coalesce.
+
+If your project uses column-major layout, assign \lstinline{threadIdx.x} to the row index, not the column. Getting this wrong incurs stride-$N$ access patterns and destroys bandwidth.
+\end{mdframed}
+
+\subsection{Shared Memory Tiling with Halo Cells}
+
+To avoid redundant global memory loads (each interior point is read by 5 different output computations), we load a \emph{tile} of data into shared memory, including a border of \emph{halo} (ghost) cells.
+
+\begin{figure}[htbp]
+\centering
+\resizebox{\linewidth}{!}{%
+\begin{tikzpicture}[scale=1.2, every node/.style={transform shape}]
+  \draw[figpanel] (0,0) rectangle (12.8,6.4);
+
+  \begin{scope}[shift={(1.05,0.9)}]
+    \foreach \i in {0,...,9} {
+      \foreach \j in {0,...,9} {
+        \pgfmathtruncatemacro{\ishalo}{(\i==0 || \i==9 || \j==0 || \j==9) ? 1 : 0}
+        \ifnum\ishalo=1
+          \draw[fill=red!14, draw=black!35, line width=0.4pt] (0.48*\i,0.48*\j) rectangle ++(0.48,0.48);
+        \else
+          \draw[fill=green!14, draw=black!35, line width=0.4pt] (0.48*\i,0.48*\j) rectangle ++(0.48,0.48);
+        \fi
+      }
+    }
+    \draw[decorate, decoration={brace, amplitude=4pt}, black!60]
+      (-0.24,-0.02) -- (-0.24,4.82) node[midway, xshift=-15pt, font=\footnotesize, rotate=90, anchor=center] {tile + halo cells};
+    \node[paneltitle] at (2.4,5.15) {Shared-memory tile loaded by one block};
+  \end{scope}
+
+  \begin{scope}[shift={(8.7,2.0)}]
+    \node[gridcell, fill=blue!22, minimum size=0.82cm] (center) at (0,0.2) {$u_{i,j}$};
+    \node[gridcell, minimum size=0.82cm] (N) at (0,1.02) {$u_{i,j+1}$};
+    \node[gridcell, minimum size=0.82cm] (S) at (0,-0.62) {$u_{i,j-1}$};
+    \node[gridcell, minimum size=0.82cm] (E) at (0.82,0.2) {$u_{i+1,j}$};
+    \node[gridcell, minimum size=0.82cm] (W) at (-0.82,0.2) {$u_{i-1,j}$};
+    \draw[-{Stealth[length=1.8mm]}, red!75, line width=0.75pt] (N.south) -- (center.north);
+    \draw[-{Stealth[length=1.8mm]}, red!75, line width=0.75pt] (S.north) -- (center.south);
+    \draw[-{Stealth[length=1.8mm]}, red!75, line width=0.75pt] (E.west) -- (center.east);
+    \draw[-{Stealth[length=1.8mm]}, red!75, line width=0.75pt] (W.east) -- (center.west);
+    \node[paneltitle] at (0,-1.45) {5-point stencil};
+  \end{scope}
+
+  \node[font=\footnotesize, anchor=west, align=left, text width=5.2cm] at (6.15,4.90) {Green: interior points updated by block threads};
+  \node[font=\footnotesize, anchor=west, align=left, text width=5.2cm] at (6.15,3.95) {Red: halo values loaded for boundary updates};
+\end{tikzpicture}
+}
+\caption{Shared memory tiling for a 2D stencil. The green interior cells are computed by the block's threads. The red halo cells (1-cell border) must be loaded from neighboring blocks' data to compute the stencil at the tile boundary.}
+\label{fig:stencil-tiling}
+\end{figure}
+
+%=============================================================================
+\section{Single vs.\ Double Precision on GPUs}
+\label{sec:precision}
+%=============================================================================
+
+\begin{mdframed}[style=hwspec]
+\vspace{4pt}
+\textbf{RTX 2080 Ti precision throughput:}
+\begin{itemize}[nosep]
+\item FP32 peak: $\sim$13.45 TFLOP/s
+\item FP64 peak: $\sim$0.42 TFLOP/s (1/32 of FP32)
+\item FP16 (via Tensor Cores): $\sim$107.6 TFLOP/s
+\end{itemize}
+Consumer GPUs (GeForce) deliberately cripple FP64 throughput. The Tesla/A100 data center GPUs offer 1:2 FP64:FP32 ratio instead.
+\end{mdframed}
+
+Using \lstinline{double} instead of \lstinline{float} has three costs:
+\begin{enumerate}[nosep]
+\item \textbf{Compute throughput} drops by $32\times$ on the RTX 2080 Ti.
+\item \textbf{Memory bandwidth} is halved: each element is 8 bytes instead of 4.
+\item \textbf{Register pressure} doubles: each \lstinline{double} occupies 2 registers, reducing occupancy.
+\end{enumerate}
+
+\begin{mdframed}[style=tip]
+\vspace{4pt}
+A common pattern in HPC codes is the \lstinline{typedef} trick:
+\begin{lstlisting}[numbers=none, basicstyle=\ttfamily\scriptsize]
+#ifdef USE_DOUBLE
+  typedef double real_t;
+#else
+  typedef float real_t;
+#endif
+\end{lstlisting}
+Write all kernels in terms of \lstinline{real_t}. Compile with \lstinline{-DUSE_DOUBLE} when you need FP64 precision; omit it for FP32 performance. Adjust convergence tolerances accordingly ($\sim 10^{-6}$ for FP32, $\sim 10^{-12}$ for FP64).
+\end{mdframed}
+
+%=============================================================================
+\section{Compiling CUDA with \texttt{nvcc}}
+\label{sec:nvcc}
+%=============================================================================
+
+\subsection{The Compilation Pipeline}
+
+\texttt{nvcc} is not a compiler in itself---it is a \emph{compiler driver} that splits source code into host and device portions:
+
+\begin{enumerate}[nosep]
+\item \textbf{Device code} (\lstinline{__global__}, \lstinline{__device__} functions) is compiled through NVIDIA's proprietary pipeline: CUDA C++ $\to$ PTX (virtual ISA) $\to$ SASS (actual machine code for the target architecture).
+\item \textbf{Host code} is forwarded to the system C++ compiler (\texttt{g++}, \texttt{clang++}, or \texttt{MSVC}).
+\end{enumerate}
+
+\subsection{Critical Flags}
+
+\begin{center}
+\begin{adjustbox}{max width=\linewidth}
+\begin{tabular}{ll}
+\toprule
+\textbf{Flag} & \textbf{Purpose} \\
+\midrule
+\texttt{-arch=sm\_75} & Target Turing architecture (CC 7.5) \\
+\texttt{-code=sm\_75} & Embed SASS for the specific GPU \\
+\texttt{-gencode arch=...,code=...} & Generate fat binary for multiple archs \\
+\texttt{-G} & Device debug info (disables optimizations---never benchmark) \\
+\texttt{-lineinfo} & Line info without disabling optimizations \\
+\texttt{-{}-ptxas-options=-v} & Print register and shared memory usage per kernel \\
+\texttt{-Xcompiler -O3} & Pass optimization flag to host compiler \\
+\texttt{-std=c++17} & C++ standard for both host and device \\
+\bottomrule
+\end{tabular}
+\end{adjustbox}
+\end{center}
+
+\begin{mdframed}[style=warning]
+\vspace{4pt}
+If you compile with \lstinline{-arch=sm_60} but run on an SM 7.5 GPU, the code will run (forward compatibility through PTX JIT), but you lose Turing-specific optimizations. If you compile with \lstinline{-arch=sm_80} (Ampere), the binary will \emph{not} run on a Turing GPU---the CUDA runtime will return \texttt{cudaErrorInvalidDeviceFunction}.
+\end{mdframed}
+
+%=============================================================================
+\section{Performance Measurement on GPUs}
+\label{sec:perf-measurement}
+%=============================================================================
+
+\subsection{Why CPU Timers Fail}
+
+Kernel launches are \emph{asynchronous}: \lstinline{cudaEventRecord} and friends measure GPU time correctly, while CPU-side \lstinline{gettimeofday} or \lstinline{std::chrono} would only measure the time to \emph{enqueue} the kernel, not its execution time.
+
+\begin{lstlisting}[caption={Correct GPU timing with CUDA events}, label={lst:cuda-events}]
+cudaEvent_t start, stop;
+CUDA_CHECK(cudaEventCreate(&start));
+CUDA_CHECK(cudaEventCreate(&stop));
+
+// Warm-up run (first launch may incur JIT overhead)
+myKernel<<<grid, block>>>(args);
+CUDA_CHECK(cudaDeviceSynchronize());
+
+CUDA_CHECK(cudaEventRecord(start));
+for (int trial = 0; trial < NUM_TRIALS; trial++) {
+    myKernel<<<grid, block>>>(args);
+}
+CUDA_CHECK(cudaEventRecord(stop));
+CUDA_CHECK(cudaEventSynchronize(stop));
+
+float ms = 0;
+CUDA_CHECK(cudaEventElapsedTime(&ms, start, stop));
+float avg_ms = ms / NUM_TRIALS;
+
+// Compute achieved bandwidth
+size_t bytes = 2 * N * sizeof(float);  // read + write
+float bw_GBs = bytes / (avg_ms * 1e6);  // GB/s
+printf("Avg time: %.3f ms, Bandwidth: %.1f GB/s\n", avg_ms, bw_GBs);
+
+CUDA_CHECK(cudaEventDestroy(start));
+CUDA_CHECK(cudaEventDestroy(stop));
+\end{lstlisting}
+
+%=============================================================================
+\section{The Roofline Model}
+\label{sec:roofline}
+%=============================================================================
+
+The roofline model characterizes a kernel's performance regime by relating its \emph{operational intensity} to the machine's peak capabilities.
+
+\begin{definition}[Operational Intensity]
+The ratio of floating-point operations performed to bytes transferred from/to main memory:
+\[
+\text{OI} = \frac{\text{FLOPs}}{\text{Bytes moved}} \quad [\text{FLOP/byte}]
+\]
+\end{definition}
+
+\begin{definition}[Ridge Point]
+The operational intensity at which the kernel transitions from memory-bound to compute-bound:
+\[
+\text{OI}_{\text{ridge}} = \frac{\pi \;[\text{FLOP/s}]}{\beta \;[\text{byte/s}]}
+\]
+where $\pi$ is peak compute throughput and $\beta$ is peak memory bandwidth. For the RTX 2080 Ti (FP32): $\pi = 13.45 \times 10^{12}$\,FLOP/s, $\beta = 616 \times 10^{9}$\,byte/s, giving $\text{OI}_{\text{ridge}} \approx 21.8$\,FLOP/byte.
+\end{definition}
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}
+\begin{loglogaxis}[
+    width=11cm, height=7cm,
+    xlabel={Operational Intensity (FLOP/byte)},
+    ylabel={Performance (GFLOP/s)},
+    xmin=0.05, xmax=200,
+    ymin=10, ymax=30000,
+    grid=both,
+    grid style={gray!30},
+    legend pos=south east,
+    legend style={font=\scriptsize},
+    title={Roofline Model --- RTX 2080 Ti (FP32)}
+]
+  % Memory bandwidth ceiling: P = beta * OI
+  \addplot[blue, very thick, domain=0.05:21.8]
+    {616 * x};  % 616 GB/s * OI = GFLOP/s
+  \addlegendentry{BW ceiling (616 GB/s)}
+
+  % Compute ceiling: P = pi
+  \addplot[red, very thick, domain=21.8:200]
+    {13450};  % 13.45 TFLOP/s
+  \addlegendentry{Compute ceiling (13.45 TFLOP/s)}
+
+  % Ridge point
+  \addplot[only marks, mark=*, mark size=3pt, black]
+    coordinates {(21.8, 13450)};
+  \node[font=\scriptsize, anchor=south west] at (axis cs:24,14750) {Ridge point};
+
+  % Example kernels
+  \addplot[only marks, mark=triangle*, mark size=3.5pt, green!60!black]
+    coordinates {
+      (0.125, 60)    % vec add
+      (0.25, 130)    % AXPY
+      (0.25, 100)    % dot product
+      (0.5, 250)     % SpMV
+      (0.25, 120)    % 5-pt stencil
+    };
+  \addlegendentry{Typical kernels}
+
+  \node[font=\scriptsize, anchor=east] at (axis cs:0.11, 52) {vecadd};
+  \node[font=\scriptsize, anchor=west] at (axis cs:0.34, 185) {AXPY};
+  \node[font=\scriptsize, anchor=east] at (axis cs:0.22, 75) {dot};
+  \node[font=\scriptsize, anchor=west] at (axis cs:0.56, 290) {SpMV};
+  \node[font=\scriptsize, anchor=west] at (axis cs:0.31, 118) {stencil};
+
+\end{loglogaxis}
+\end{tikzpicture}
+\caption{Roofline diagram for the RTX 2080 Ti (FP32). Most common HPC kernels (vector addition, AXPY, dot product, 5-point stencil, SpMV) fall well to the left of the ridge point and are memory-bound. Optimization efforts should focus on maximizing bandwidth utilization, not FLOP/s.}
+\label{fig:roofline}
+\end{figure}
+
+\subsection{Operational Intensity Examples}
+
+\begin{center}
+\begin{adjustbox}{max width=\linewidth}
+\begin{tabular}{lccl}
+\toprule
+\textbf{Kernel} & \textbf{FLOPs/elem} & \textbf{Bytes/elem} & \textbf{OI (FLOP/byte)} \\
+\midrule
+Vector add ($z = x + y$) & 1 & $3 \times 4 = 12$ & 0.083 \\
+AXPY ($y = \alpha x + y$) & 2 & $3 \times 4 = 12$ & 0.167 \\
+Dot product ($s += x_i y_i$) & 2 & $2 \times 4 = 8$ & 0.25 \\
+5-pt stencil & 5 & $\leq 5 \times 4 = 20$ & 0.25 \\
+Dense MatVec ($n \times n$) & $2n$ & $(n+1) \times 4$ & $\approx 0.5$ \\
+Dense MatMul ($n \times n$) & $2n^3$ & $3n^2 \times 4$ & $n/6$ \\
+\bottomrule
+\end{tabular}
+\end{adjustbox}
+\end{center}
+
+The key insight: nearly all kernels encountered in the first HPC course---vector operations, stencils, sparse algebra---are \emph{deeply memory-bound}. For these, the correct metric to optimize is \textbf{achieved bandwidth} (GB/s), not FLOP/s.
+
+%=============================================================================
+\section{Debugging and Profiling Tools}
+\label{sec:debugging}
+%=============================================================================
+
+\subsection{Compute Sanitizer}
+
+\texttt{compute-sanitizer} is NVIDIA's CUDA error-checking tool (successor to \texttt{cuda-memcheck}):
+
+\begin{lstlisting}[style=shellstyle, caption={Running compute-sanitizer}, label={lst:sanitizer}]
+# Detect out-of-bounds and misaligned access
+compute-sanitizer --tool memcheck ./my_cuda_app
+
+# Detect race conditions on shared memory
+compute-sanitizer --tool racecheck ./my_cuda_app
+
+# Detect uninitialized device memory reads
+compute-sanitizer --tool initcheck ./my_cuda_app
+\end{lstlisting}
+
+\subsection{Nsight Compute}
+
+Nsight Compute provides detailed per-kernel profiling. Key metrics to examine:
+
+\begin{enumerate}[nosep]
+\item \textbf{SOL (Speed of Light) chart:} Shows achieved percentage of peak compute and memory throughput. If memory SOL is 80\% and compute SOL is 5\%, your kernel is memory-bound and already well-optimized for bandwidth.
+
+\item \textbf{Achieved occupancy:} The actual occupancy during execution (may be lower than theoretical due to tail effects at grid boundaries).
+
+\item \textbf{Warp stall reasons:} Breakdown of why warps were stalled---\texttt{stall\_long\_sb} (scoreboard, waiting for memory), \texttt{stall\_mio\_throttle} (memory instruction queue full), \texttt{stall\_barrier} (waiting at \lstinline{__syncthreads}), etc. This directly tells you what bottleneck to attack.
+
+\item \textbf{Memory workload analysis:} L1/L2 hit rates, sectors loaded vs.\ sectors requested (a ratio $> 1$ indicates non-coalesced access), and global memory throughput.
+\end{enumerate}
+
+\begin{mdframed}[style=tip]
+\vspace{4pt}
+\textbf{Profiling workflow:}
+\begin{enumerate}[nosep]
+\item Use \textbf{Nsight Systems} first to get a timeline view: identify which kernels take the most time, spot unnecessary synchronizations, and find CPU-GPU idle gaps.
+\item Use \textbf{Nsight Compute} on the hottest kernels to diagnose \emph{why} they are slow.
+\item Use the \textbf{roofline model} (Section~\ref{sec:roofline}) to set a performance target: if your kernel achieves 70\% of the bandwidth ceiling, further optimization has diminishing returns.
+\end{enumerate}
+\end{mdframed}
+
+%=============================================================================
+\section*{Key Ideas Summary}
+%=============================================================================
+
+\begin{mdframed}[style=keyconcept]
+\vspace{4pt}
+\begin{enumerate}[nosep]
+\item \textbf{GPUs trade latency for throughput.} Thousands of simple cores hide memory latency by keeping many warps in flight simultaneously.
+
+\item \textbf{Memory access patterns dominate performance.} Coalesced global memory access and bank-conflict-free shared memory access are the two most impactful optimizations.
+
+\item \textbf{The warp is the true unit of execution.} All 32 threads execute in lockstep; branch divergence within a warp serializes both paths.
+
+\item \textbf{Most HPC kernels are memory-bound.} The roofline model reveals that vector operations, stencils, and sparse algebra have low operational intensity. Optimize for bandwidth, not FLOP/s.
+
+\item \textbf{Shared memory is your primary optimization tool.} Use it to coalesce global loads, reuse data across threads, and reduce global memory traffic. But beware bank conflicts.
+
+\item \textbf{Parallel reduction is a microcosm of GPU optimization.} It teaches atomics, shared memory reductions, warp shuffles, grid-stride loops, and occupancy tuning---all in one algorithm.
+
+\item \textbf{Measure correctly.} Use CUDA events for timing (not CPU timers), compute achieved bandwidth as the primary metric for memory-bound kernels, and validate with the roofline model.
+
+\item \textbf{Profile before you optimize.} Nsight Compute's SOL chart and warp stall analysis tell you exactly where the bottleneck is; do not guess.
+\end{enumerate}
+\end{mdframed}
+
+%=============================================================================
+\section*{References}
+%=============================================================================
+
+\begin{enumerate}[nosep]
+\item NVIDIA Corporation, \emph{CUDA C++ Programming Guide}, v12.x.
+\item M.\ Harris, ``Optimizing Parallel Reduction in CUDA,'' NVIDIA Developer Technology, 2007.
+\item D.\ Kirk and W.-M.\ W.\ Hwu, \emph{Programming Massively Parallel Processors: A Hands-on Approach}, Morgan Kaufmann, 4th ed., 2022.
+\item S.\ Williams, A.\ Waterman, and D.\ Patterson, ``Roofline: An Insightful Visual Performance Model for Multicore Architectures,'' \emph{Communications of the ACM}, 52(4):65--76, 2009.
+\item NVIDIA Corporation, \emph{CUDA Toolkit Documentation}, \url{https://docs.nvidia.com/cuda/}.
+\item NVIDIA Corporation, \emph{Nsight Compute Documentation}, \url{https://docs.nvidia.com/nsight-compute/}.
+\end{enumerate}
+
+\end{document}
