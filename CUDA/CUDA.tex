@@ -230,7 +230,11 @@ The total number of operations completed per unit time, typically measured in GF
 
 A CPU core is a \emph{latency-oriented} machine. It deploys large caches (often 10--30\,MB of L3), deep out-of-order execution pipelines, sophisticated branch predictors, and hardware prefetchers---all to make a single thread of execution as fast as possible. A modern CPU might have 8--16 such cores.
 
-A GPU is a \emph{throughput-oriented} machine. It trades away single-thread performance in exchange for massive parallelism: thousands of simple cores, shallow caches, minimal branch prediction, and the assumption that there are always enough threads in flight to hide memory latency by switching to another thread whose data has arrived.
+A GPU is a \emph{throughput-oriented} machine. It trades away single-thread performance in exchange for massive parallelism: thousands of simple cores, shallow caches, and minimal branch prediction. 
+
+To understand the core assumption behind GPU performance, consider how it handles the time (latency) it takes to fetch data from memory. A CPU relies on its massive caches to avoid waiting for main memory; if a CPU thread needs data that isn't in the cache, the core stalls and sits idle. A GPU, on the other hand, relies on a concept called \textbf{latency hiding via thread switching}. 
+
+The architecture assumes the programmer has launched thousands more threads than there are physical cores. When a group of threads (a warp) needs to fetch data from memory (which takes hundreds of clock cycles), the GPU does not sit block or stall. Because the GPU holds the register states of many different warps at once, the scheduler can instantly switch to executing another warp whose data is already loaded and ready. As long as there are ``enough threads in flight,'' the compute units are continuously fed with work, effectively hiding the long memory access times and keeping the system at maximum throughput.
 
 \begin{figure}[htbp]
 \centering
@@ -306,6 +310,14 @@ Amdahl's Law accounts only for the \emph{computation} split. It ignores data tra
 %=============================================================================
 
 \subsection{Streaming Multiprocessor Anatomy}
+
+Before diving into the specific specifications of the Turing chip, we must understand the fundamental hardware building block of all NVIDIA GPUs: the \textbf{Streaming Multiprocessor (SM)}. 
+
+If we consider the GPU as a massive computational factory, an SM operates as an individual production line. A complete GPU is synthesized by scaling up the number of these identical SMs. While a traditional CPU core is optimized to execute a single thread of logic as fast as possible, an SM is designed to manage and execute hundreds of threads simultaneously using the SIMT model discussed previously. 
+
+The SM hosts the physical Arithmetic Logic Units (ALUs, commonly referred to as "CUDA cores"), the instruction schedulers required to orchestrate multiple warps at once, and the local memory resources (caches and registers). When you launch a workload on a GPU, the hardware distributes blocks of threads to be processed by the available SMs.
+
+With this context, let's examine the anatomical breakdown of an SM using the RTX 2080 Ti as our concrete example.
 
 The RTX 2080 Ti (TU102 die, Compute Capability 7.5) contains \textbf{68 Streaming Multiprocessors (SMs)}. Each SM is partitioned into 4 processing blocks (also called SM sub-partitions), each containing:
 
@@ -384,19 +396,19 @@ Understanding the GPU memory hierarchy is the single most important factor in wr
 \subsection{Memory Spaces}
 
 \begin{definition}[Registers]
-Per-thread, on-chip storage. The fastest memory (zero extra latency for operands). Each SM on the RTX 2080 Ti has 65,536 32-bit registers. A thread can use up to 255 registers; exceeding this causes \emph{register spilling} to local memory (actually global memory---very slow).
+Registers are the fastest form of memory available on the GPU and provide on-chip storage dedicated exclusively to individual threads. Accessing a register adds zero extra delay to the computation. However, this premium space is strictly limited. While an SM on the RTX 2080 Ti holds over 65,000 registers, a single thread can use at most 255. If a thread requires more variables than its register limit allows, the compiler is forced to ``spill'' those overflow variables into off-chip global memory, leading to severe performance penalties.
 \end{definition}
 
 \begin{definition}[Shared Memory]
-Per-block, on-chip scratchpad. Declared with \lstinline{__shared__}. Accessible by all threads in a block. Organized into \textbf{32 banks}, each 4 bytes wide. Latency $\sim$20--30 cycles (compared to $\sim$400--600 for global memory). Capacity: up to 64\,KB per SM on Turing.
+Shared memory acts as an ultra-fast, user-managed scratchpad located physically on the processor chip. Unlike registers, memory declared with \lstinline{__shared__} can be read and written by all threads within the same thread block. This allows threads to actively cooperate and share data. Taking only about 20 to 30 clock cycles to access, it is drastically faster than global memory. However, the capacity is small (up to 64\,KB per SM on Turing), and it is internally divided into 32 parallel ``banks'' that programmers must carefully manage to avoid memory access conflicts.
 \end{definition}
 
 \begin{definition}[Global Memory]
-Off-chip DRAM (GDDR6 on RTX 2080 Ti). 11\,GB capacity. Bandwidth $\sim$616\,GB/s peak. Latency $\sim$400--600 cycles. Accessed via 32-byte cache lines through the L2 cache.
+Global memory is the main, off-chip memory of the GPU (such as the 11\,GB of GDDR6 RAM on the RTX 2080 Ti) and is accessible by all threads across all blocks. While it provides massive capacity and extremely high peak bandwidth, it comes with a steep latency cost of around 400 to 600 clock cycles per access. To mitigate this slow speed, the hardware reads and writes to global memory in discrete chunks (32-byte cache lines) passing through the GPU's L2 cache.
 \end{definition}
 
 \begin{definition}[Constant Memory]
-64\,KB total, cached. Optimized for broadcast: when all threads in a warp read the \emph{same} address, it is served in one transaction. If threads read different addresses, accesses serialize.
+Constant memory is a small (64\,KB total), read-only region of off-chip memory that is aggressively cached on the SM. It is uniquely hardware-optimized for ``broadcast'' operations: if every thread in a warp requests the exact same memory address simultaneously, the hardware cache can serve the data to all 32 threads in a single, perfectly efficient transaction. Conversely, if the threads request different addresses, the hardware is forced to fulfill each request sequentially, resulting in significant memory access delays.
 \end{definition}
 
 \begin{figure}[htbp]
@@ -426,7 +438,7 @@ Off-chip DRAM (GDDR6 on RTX 2080 Ti). 11\,GB capacity. Bandwidth $\sim$616\,GB/s
   % Arrows showing latency increase
   \draw[dataarrow, line width=1.5pt, red!60!black] (10.5,6.5) -- (10.5,1.0);
   \node[rotate=-90, font=\footnotesize] at (11.2,3.8) {Increasing latency \& capacity};
-  \draw[dataarrow, line width=1.5pt, green!60!black] (10.5,1.0) -- (10.5,6.5);
+  % \draw[dataarrow, line width=1.5pt, green!60!black] (10.5,1.0) -- (10.5,6.5);
 \end{tikzpicture}
 \caption{GPU memory hierarchy. Speed decreases and capacity increases from top to bottom. The programmer's goal: keep data in registers and shared memory as much as possible.}
 \label{fig:mem-hierarchy}
@@ -504,22 +516,22 @@ A 32-way bank conflict (all threads hitting the same bank but different words) s
 
 \subsection{Thread Hierarchy}
 
-CUDA organizes parallel work into a three-level hierarchy:
+When a kernel is launched, it instructs the GPU to execute the same code thousands or even millions of times concurrently. To manage this massive scale predictably and map it effectively to the physical SMs, CUDA organizes the computational work into a strict hierarchy:
 
 \begin{definition}[Thread]
-The finest unit of execution. Each thread has a unique index within its block: \lstinline{threadIdx.x}, \lstinline{threadIdx.y}, \lstinline{threadIdx.z}.
+The thread is the fundamental, most granular unit of execution. Just like a worker on an assembly line, each thread executes the kernel code on its own fraction of the overall data. To ensure every thread works on a different piece of data, each one is given a unique coordinate within its local group, accessible via the built-in variables \lstinline{threadIdx.x}, \lstinline{threadIdx.y}, and \lstinline{threadIdx.z}.
 \end{definition}
 
 \begin{definition}[Warp]
-A group of 32 consecutive threads that execute in lockstep on an SM sub-partition. The warp is the actual unit of scheduling.
+Behind the scenes, the hardware bundles consecutive threads into squads of exactly 32. This group is called a \textbf{warp}. The warp is the true scheduling unit on the SM; all 32 threads in a warp are handled synchronously and execute the exact same instruction at the same time (the SIMT model). While developers logically divide work into blocks, they must remain aware of warps to optimize memory accesses and prevent branch divergence.
 \end{definition}
 
 \begin{definition}[Block (Thread Block)]
-A group of up to 1024 threads that execute on a single SM and can cooperate via shared memory and \lstinline{__syncthreads()}. Blocks are identified by \lstinline{blockIdx.x/y/z}.
+A block is a cooperative team of up to 1024 threads. When the GPU schedules a block, it guarantees that all threads in that block will reside on the \emph{same} physical SM. Because they share the same hardware unit, threads within a block can safely synchronize their execution using barrier commands like \lstinline{__syncthreads()} and can rapidly exchange data via the SM's ultra-fast Shared Memory. Each block is identified by its own coordinate: \lstinline{blockIdx.x}, \lstinline{blockIdx.y}, and \lstinline{blockIdx.z}.
 \end{definition}
 
 \begin{definition}[Grid]
-The collection of all blocks launched by a single kernel invocation. Grid dimensions are specified at launch time.
+The grid is the highest level of the hierarchy, encompassing the entire workload launched by a single kernel. It is the complete collection of all blocks instantiated to finish the task. Like threads, blocks within a grid can be arranged in 1D, 2D, or 3D layouts, making it highly intuitive to map computation directly onto structures like arrays, matrices, or 3D physical volumes. Unlike threads in a block, separate blocks in a grid execute entirely independently of one another and cannot synchronize mid-kernel.
 \end{definition}
 
 \begin{figure}[htbp]
@@ -551,13 +563,15 @@ The collection of all blocks launched by a single kernel invocation. Grid dimens
 
 \subsection{Computing Global Thread Indices}
 
-For a 1D grid of 1D blocks:
+Because GPU threads are organized hierarchically into blocks and grids, they only natively know their \emph{local} coordinate within their block, and their block's coordinate within the grid. However, to correctly read from or write to a flat array in global memory, each thread must convert these hierarchical coordinates into a single, unique 1D memory index.
+
+For a 1D grid composed of 1D blocks, moving from local to global coordinates requires calculating how many threads exist in the blocks conceptually "before" the current thread's block. We find this by multiplying our block's index by the size of each block (\lstinline{blockDim.x}), and then adding our thread's local offset (\lstinline{threadIdx.x}):
 \begin{equation}
-\texttt{globalIdx} = \texttt{blockIdx.x} \times \texttt{blockDim.x} + \texttt{threadIdx.x}
+\texttt{globalIdx} = \underbrace{\texttt{blockIdx.x} \times \texttt{blockDim.x}}_{\text{threads in preceding blocks}} + \underbrace{\texttt{threadIdx.x}}_{\text{local offset}}
 \label{eq:global-idx-1d}
 \end{equation}
 
-For a 2D grid of 2D blocks processing a row-major matrix of width $W$:
+For 2D workloads, such as processing an image or a matrix with a known width $W$, the logic elegantly extends to two dimensions. First, we compute our global column (x-axis) and row (y-axis) exactly as we did in the 1D case. Then, to map that 2D coordinate onto a linear memory array (assuming row-major order, which is standard in C and C++), we multiply the current row by the row width and add the column offset:
 \begin{align}
 \texttt{col} &= \texttt{blockIdx.x} \times \texttt{blockDim.x} + \texttt{threadIdx.x} \\
 \texttt{row} &= \texttt{blockIdx.y} \times \texttt{blockDim.y} + \texttt{threadIdx.y} \\
@@ -567,14 +581,20 @@ For a 2D grid of 2D blocks processing a row-major matrix of width $W$:
 
 \subsection{Hardware Scheduling}
 
-When a kernel is launched, the CUDA runtime distributes blocks to SMs. Each SM can host multiple blocks concurrently, limited by resources (registers, shared memory, warp slots). Within an SM, the warp schedulers select a ready warp each cycle and issue its next instruction. This rapid warp switching is the primary mechanism for hiding memory latency: while warp $A$ waits for a global memory load, warps $B$, $C$, $D$ can execute.
+Understanding how the software thread hierarchy maps to physical execution translates directly to writing better code. When you launch a kernel, the GPU's hardware scheduler acts as a massive dispatcher, distributing thread blocks out to the available Streaming Multiprocessors (SMs). An SM swallows whole blocks at a time, absorbing multiple blocks as long as its physical limits (available registers, shared memory, and maximum warp capacity) are not exceeded.
+
+Once an SM takes ownership of a block, it immediately slices that block into warps (groups of 32 threads). This is where the latency hiding (discussed in Section~\ref{sec:why-gpus}) actually occurs. Every clock cycle, the SM's warp schedulers scan all resident warps to find ones that are "ready" to compute. If Warp $A$ hits an instruction to pull data from slow global memory, it will stall. The scheduler instantaneously ignores Warp $A$ and issues an instruction for a different warp (say, Warp $B$ or $C$) whose data is perfectly ready. Therefore, giving the SM a high number of concurrent warps (high \emph{occupancy}) is crucial to keeping the computing units continually fed with work while memory fetches happen in the background.
 
 %=============================================================================
 \section{CUDA C++ Language Extensions}
 \label{sec:cuda-extensions}
 %=============================================================================
 
+To program the GPU, NVIDIA introduced CUDA C++, which is essentially standard C++ augmented with a minimal set of new keywords and syntax rules. These additions allow the compiler to distinguish between code meant for the CPU (the "host") and code meant for the GPU (the "device").
+
 \subsection{Function Qualifiers}
+
+When writing functions in CUDA, you must explicitly declare where the function will execute and who is allowed to call it. This is done using function execution space qualifiers:
 
 \begin{center}
 \begin{adjustbox}{max width=\linewidth}
@@ -582,36 +602,48 @@ When a kernel is launched, the CUDA runtime distributes blocks to SMs. Each SM c
 \toprule
 \textbf{Qualifier} & \textbf{Callable from} & \textbf{Executes on} \\
 \midrule
-\texttt{\_\_global\_\_} & Host (and device for dynamic parallelism) & Device \\
+\texttt{\_\_global\_\_} & Host & Device \\
 \texttt{\_\_device\_\_} & Device only & Device \\
-\texttt{\_\_host\_\_}   & Host only & Host \\
+\texttt{\_\_host\_\_}   & Host only & Host (Default behavior) \\
 \texttt{\_\_host\_\_ \_\_device\_\_} & Both & Both (compiled twice) \\
 \bottomrule
 \end{tabular}
 \end{adjustbox}
 \end{center}
 
-A \lstinline{__global__} function (a \emph{kernel}) must return \lstinline{void}. It is launched asynchronously from the host with the triple-chevron syntax:
+The most important qualifier is \lstinline{__global__}. A \lstinline{__global__} function is known as a \textbf{kernel}. This is the entry point to the GPU. You call it from your regular CPU code, but the work is shipped off to run on the GPU. Because the execution is completely asynchronous (the CPU doesn't automatically wait for the GPU to finish), a kernel function must always return \lstinline{void}. 
+
+To launch a kernel, CUDA introduces the "triple-chevron" syntax (\lstinline{<<< ... >>>}), which allows you to specify the execution configuration (i.e., how many blocks and threads you want to use):
 
 \begin{lstlisting}[caption={Kernel launch syntax}, label={lst:launch-syntax}]
-// Launch with gridDim blocks of blockDim threads each
+// Launch the kernel with a specific grid and block dimension
 myKernel<<<gridDim, blockDim>>>(arg1, arg2, ...);
-// Optionally: <<<gridDim, blockDim, sharedMemBytes, stream>>>
+
+// Advanced syntax allows specifying shared memory size and CUDA streams:
+// <<<gridDim, blockDim, sharedMemBytes, stream>>>
 \end{lstlisting}
 
 \subsection{Shared Memory Declaration}
 
+Within your device code, you will often want to use the ultra-fast shared memory we discussed in Section~\ref{sec:memory-hierarchy}. To instruct the compiler to place a variable in shared memory rather than slow global memory, you use the \lstinline{__shared__} qualifier. 
+
+You can allocate this memory statically (if you know the size when writing the code) or dynamically (if the size depends on parameters known only at runtime). When allocating dynamically, you omit the array size inside the kernel, but you \emph{must} pass the required size in bytes as the third parameter in the triple-chevron launch configuration:
+
 \begin{lstlisting}[caption={Static vs.\ dynamic shared memory}, label={lst:shared-mem}]
 __global__ void kernel_static() {
-    __shared__ float smem[256];  // Size known at compile time
+    // Statically allocated: size is hardcoded
+    __shared__ float smem[256];  
     // ...
 }
 
 __global__ void kernel_dynamic() {
-    extern __shared__ float smem[];  // Size set at launch
+    // Dynamically allocated: size is provided at launch
+    extern __shared__ float smem[];  
     // ...
 }
-// Launch: kernel_dynamic<<<grid, block, 256*sizeof(float)>>>();
+
+// When launching the dynamic kernel, you must provide the byte footprint:
+// kernel_dynamic<<<grid, block, 256 * sizeof(float)>>>();
 \end{lstlisting}
 
 %=============================================================================
@@ -621,13 +653,22 @@ __global__ void kernel_dynamic() {
 
 \subsection{The Basic Pattern}
 
-Every CUDA program follows a common workflow: allocate device memory, transfer data from host to device, launch the kernel, transfer results back, and free memory.
+Because the CPU and the GPU (usually) have entirely separate physical memory spaces, they cannot immediately read each other's data. Therefore, every standard CUDA program follows a rigorous, five-step workflow:
+\begin{enumerate}
+    \item \textbf{Allocate} memory on the GPU (device memory).
+    \item \textbf{Transfer} the initial data from the CPU (host) to the GPU over the PCIe bus.
+    \item \textbf{Launch} the compute kernel on the GPU.
+    \item \textbf{Transfer} the computed results back from the GPU to the CPU.
+    \item \textbf{Free} the allocated memory to prevent leaks.
+\end{enumerate}
 
-\begin{lstlisting}[caption={Complete CUDA memory management pattern with error checking}, label={lst:mem-pattern}]
+To demonstrate this, consider a simple SAXPY operation ($y = a \cdot x + y$). Notice how the API functions mirror standard C `malloc` and `memcpy`, but with the `cuda` prefix:
+
+\begin{lstlisting}[caption={Complete CUDA memory management pattern with an error checking macro}, label={lst:mem-pattern}]
 #include <cstdio>
 #include <cstdlib>
 
-// Error-checking macro
+// Helper macro to catch and print CUDA errors cleanly
 #define CUDA_CHECK(call) do {                                  
     cudaError_t err = (call);                                  
     if (err != cudaSuccess) {                                 
@@ -637,42 +678,44 @@ Every CUDA program follows a common workflow: allocate device memory, transfer d
     }                                                          
 } while(0)
 
+// This is the GPU kernel
 __global__ void saxpy(int n, float a, const float *x, float *y) {
     int i = blockIdx.x * blockDim.x + threadIdx.x;
     if (i < n) y[i] = a * x[i] + y[i];
 }
 
 int main() {
-    int n = 1 << 20;  // 1M elements
+    int n = 1 << 20;  // 1 Million elements
     size_t bytes = n * sizeof(float);
 
-    // Host allocation
+    // 0. Allocate and initialize arrays on the CPU (Host)
     float *h_x = (float*)malloc(bytes);
     float *h_y = (float*)malloc(bytes);
     for (int i = 0; i < n; i++) { h_x[i] = 1.0f; h_y[i] = 2.0f; }
 
-    // Device allocation
+    // 1. Allocate equivalent arrays on the GPU (Device)
     float *d_x, *d_y;
     CUDA_CHECK(cudaMalloc(&d_x, bytes));
     CUDA_CHECK(cudaMalloc(&d_y, bytes));
 
-    // Host -> Device transfer
+    // 2. Transfer data: Host -> Device
     CUDA_CHECK(cudaMemcpy(d_x, h_x, bytes, cudaMemcpyHostToDevice));
     CUDA_CHECK(cudaMemcpy(d_y, h_y, bytes, cudaMemcpyHostToDevice));
 
-    // Launch kernel
+    // 3. Launch kernel
     int blockSize = 256;
-    int gridSize = (n + blockSize - 1) / blockSize;
+    // Calculate how many blocks of 256 we need to cover 'n' elements
+    int gridSize = (n + blockSize - 1) / blockSize; 
     saxpy<<<gridSize, blockSize>>>(n, 2.0f, d_x, d_y);
-    CUDA_CHECK(cudaGetLastError());  // Check launch errors
+    CUDA_CHECK(cudaGetLastError());  // Catch any launch configuration errors
 
-    // Device -> Host transfer
+    // 4. Transfer result: Device -> Host
+    // Note: cudaMemcpy automatically blocks the CPU until the kernel finishes!
     CUDA_CHECK(cudaMemcpy(h_y, d_y, bytes, cudaMemcpyDeviceToHost));
 
-    // Verify
     printf("y[0] = %f (expected 4.0)\n", h_y[0]);
 
-    // Cleanup
+    // 5. Cleanup
     CUDA_CHECK(cudaFree(d_x));
     CUDA_CHECK(cudaFree(d_y));
     free(h_x); free(h_y);
@@ -698,7 +741,11 @@ All CUDA API calls return a \lstinline{cudaError_t}. Kernel launches do not retu
 
 \begin{mdframed}[style=warning]
 \vspace{4pt}
-Because kernel launches are asynchronous, a launch error may not surface until the next synchronization point. The call to \lstinline{cudaGetLastError()} retrieves and \emph{clears} the last error. If you forget to check it, subsequent API calls may fail with misleading error codes. During debugging, insert \lstinline{cudaDeviceSynchronize()} after every kernel launch to force errors to surface immediately.
+Because kernel launches are asynchronous, 
+a launch error may not surface until the next synchronization point. 
+The call to \lstinline{cudaGetLastError()} retrieves and \emph{clears} the last error. 
+If you forget to check it, subsequent API calls may fail with misleading error codes. 
+During debugging, insert \lstinline{cudaDeviceSynchronize()} after every kernel launch to force errors to surface immediately.
 \end{mdframed}
 
 Common error codes and their typical causes:
@@ -741,7 +788,11 @@ The correct pattern is to move \lstinline{__syncthreads()} outside the branch so
 
 \subsection{Atomic Operations}
 
-Atomics guarantee read-modify-write indivisibility for a single memory location. They are essential when multiple threads update the same variable but come at a performance cost: contended atomics effectively serialize.
+In computer science, updating a shared variable (for example, \lstinline{counter = counter + 1}) is not a single event. It actually requires three distinct hardware steps: reading the current value from memory, mathematically modifying it, and writing the new value back. If multiple threads attempt to do this simultaneously, their execution steps can overlap, causing a \textbf{race condition} where updates are overwritten and permanently lost. 
+
+An \textbf{atomic operation} solves this by tightly bundling the read-modify-write sequence into a single, indivisible hardware transaction. The word "atomic" comes from the Greek \emph{atomos} meaning "indivisible". When a thread executes an atomic operation on a memory location, the hardware locks that address, guaranteeing that no other thread can observe or modify it until the entire transaction is fully complete.
+
+In CUDA, atomics are essential when multiple threads must safely accumulate or update the exact same variable in global or shared memory. However, this safety comes at a severe performance cost. If thousands of threads attempt atomic operations on the \emph{exact same} memory address at the same time (high contention), the hardware is forced to process them completely sequentially, effectively destroying the massive parallelism of the GPU.
 
 \begin{center}
 \begin{adjustbox}{max width=\linewidth}
@@ -805,8 +856,9 @@ Given two vectors $\mathbf{x}, \mathbf{y} \in \mathbb{R}^n$, compute $s = \sum_{
 __global__ void dot_level0(int n, const float *x, const float *y,
                            float *result) {
     int i = blockIdx.x * blockDim.x + threadIdx.x;
-    if (i < n)
+    for (int idx = i; idx < n; idx += blockDim.x * gridDim.x) {
         atomicAdd(result, x[i] * y[i]);  // n atomic operations!
+    }
 }
 \end{lstlisting}
 
@@ -814,31 +866,43 @@ This launches $n$ atomic additions to the same global memory address. Each atomi
 
 \subsection{Level 2: Block-Level Shared Memory Reduction}
 
+To avoid the catastrophic serialization of Level 0, we can perform the reduction in phases using a \textbf{tree reduction}. Instead of every thread aggressively writing to the global result at once, threads within a block first cooperate to compute a single partial sum for their block. Only then does the block add its single partial sum to the global total. 
+
+We orchestrate this cooperation using Shared Memory and barrier synchronization (\lstinline{__syncthreads()}). By iteratively folding the array in half, this algorithm executes in mathematically optimal $\mathcal{O}(\log n)$ parallel steps rather than $\mathcal{O}(n)$ steps.
+
 \begin{lstlisting}[caption={Level 2---shared memory tree reduction with one atomic per block}, label={lst:red-level2}]
-__global__ void dot_level2(int n, const float *x, const float *y,
-                           float *result) {
+__global__ void dot_level2(int n, const float *x, const float *y, float *result) {
+    // 1. Allocate shared memory: exactly one slot per thread in the block
     __shared__ float smem[256];
     int tid = threadIdx.x;
     int i = blockIdx.x * blockDim.x + threadIdx.x;
 
-    // Grid-stride accumulation into local variable
+    // 2. Perform a Grid-Stride Loop: each thread safely accumulates completely 
+    // independently in its ultra-fast private register (local_sum)
     float local_sum = 0.0f;
-    for (int idx = i; idx < n; idx += blockDim.x * gridDim.x)
+    for (int idx = i; idx < n; idx += blockDim.x * gridDim.x) {
         local_sum += x[idx] * y[idx];
+    }
 
+    // 3. Write private sums to shared memory and wait for all threads to finish
     smem[tid] = local_sum;
     __syncthreads();
 
-    // Tree reduction in shared memory
+    // 4. Tree reduction phase in shared memory.
+    // In each step `s`, the active left-half threads pull data from the right half.
     for (int s = blockDim.x / 2; s > 0; s >>= 1) {
-        if (tid < s)
+        if (tid < s) {
             smem[tid] += smem[tid + s];
-        __syncthreads();
+        }
+        // Crucial: wait until the current step is completed before proceeding
+        __syncthreads(); 
     }
 
-    // One atomic per block
-    if (tid == 0)
+    // 5. Only Thread 0 in the block holds the final block sum. 
+    // It performs the single required atomic addition to global memory.
+    if (tid == 0) {
         atomicAdd(result, smem[0]);
+    }
 }
 \end{lstlisting}
 
@@ -880,13 +944,22 @@ __global__ void dot_level2(int n, const float *x, const float *y,
 
 \subsection{Level 3: Warp Shuffle Final Stage}
 
-For the last 32 elements (one warp), we can replace shared memory reduction with warp shuffles, avoiding the cost of \lstinline{__syncthreads()}:
+While the Tree Reduction in Level 2 is powerful, it carries slight overhead. Every time we call \lstinline{__syncthreads()}, we force the SM to pause execution until the slowest warp arrives at the barrier. Also, writing to and reading from Shared Memory is fast, but it is strictly slower than using pure hardware registers.
+
+Notice that in the final $\log_2(32) = 5$ iterations of the loop, there are 32 or fewer active threads remaining. Because a warp consists of exactly 32 threads that execute perfectly synchronously, we \emph{do not need barrier synchronization} for these final steps. Even better, by using the \textbf{Warp Shuffle} primitives discussed in Section~\ref{sec:synchronization}, we can eliminate the Shared Memory entirely for this final phase, summing the values directly inside the registers!
 
 \begin{lstlisting}[caption={Warp-level reduction using shuffles}, label={lst:warp-reduce}]
+// A purely register-based reduction for the final 32 elements.
+// This function takes a register value (val), and uses hardware shuffles 
+// to sum it with the register values of the other 31 threads in the warp.
 __device__ float warp_reduce(float val) {
-    for (int offset = 16; offset > 0; offset >>= 1)
+    // 16 -> 8 -> 4 -> 2 -> 1
+    for (int offset = 16; offset > 0; offset >>= 1) {
+        // Read the register of the thread 'offset' lanes downstream
+        // and add it to our own register.
         val += __shfl_down_sync(0xFFFFFFFF, val, offset);
-    return val;  // Only lane 0 has the correct total
+    }
+    return val;  // Only lane 0 has the valid, accumulated total
 }
 \end{lstlisting}
 
